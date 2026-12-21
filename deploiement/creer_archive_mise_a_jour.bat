@@ -14,7 +14,15 @@ if errorlevel 1 goto :erreur_cd
 
 for /f "delims=" %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd_HHmmss"') do set "DATESTAMP=%%i"
 
-set "ARCHIVE=%USERPROFILE%\Desktop\DentalStock_maj_!DATESTAMP!.zip"
+REM Nom de l'archive : versionne si un numero est passe en argument
+REM (ex. "1.2.0" -> DentalStock-maj-v1.2.0.zip, nom attendu par l'auto-maj de
+REM l'application), sinon horodate.
+set "VERSION_ARG=%~1"
+if not "!VERSION_ARG!"=="" (
+    set "ARCHIVE=%USERPROFILE%\Desktop\DentalStock-maj-v!VERSION_ARG!.zip"
+) else (
+    set "ARCHIVE=%USERPROFILE%\Desktop\DentalStock_maj_!DATESTAMP!.zip"
+)
 set "STAGING=%TEMP%\DentalStock_staging_!RANDOM!"
 
 echo.
@@ -85,6 +93,8 @@ goto :fin
 :fin
 if exist "!STAGING!" rmdir /S /Q "!STAGING!"
 echo.
-echo Appuyez sur une touche pour fermer cette fenetre...
-pause > nul
+if not defined DS_NOPAUSE (
+    echo Appuyez sur une touche pour fermer cette fenetre...
+    pause > nul
+)
 endlocal

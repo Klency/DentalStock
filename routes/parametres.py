@@ -15,6 +15,8 @@ from flask import (
 )
 
 import startup_service
+import update_service
+from config import Config
 from models import Parametres, db
 from routes.auth import login_required
 
@@ -26,6 +28,64 @@ def _stringify_int(valeur, defaut=None):
         return int(valeur)
     except (TypeError, ValueError):
         return defaut
+
+
+def _rendre_parametres(maj_info=None):
+    """Rendu de la page des réglages, avec éventuellement le résultat d'une
+    vérification de mise à jour (maj_info)."""
+    return render_template(
+        "parametres.html",
+        p=Parametres.get(),
+        demarrage_auto=startup_service.est_actif(),
+        version=getattr(Config, "VERSION", "?"),
+        maj_info=maj_info,
+    )
+
+
+def _valider_zip_dentalstock(zip_path):
+    """Retourne un message d'erreur si le ZIP n'est pas une archive DentalStock
+    valide, sinon None."""
+    try:
+        with zipfile.ZipFile(zip_path) as zf:
+            noms = set(zf.namelist())
+            if "app.py" not in noms and "wsgi.py" not in noms:
+                return (
+                    "Le ZIP ne ressemble pas à une archive DentalStock "
+                    "(absence de app.py / wsgi.py à la racine)."
+                )
+    except zipfile.BadZipFile:
+        return "Le fichier n'est pas un ZIP valide."
+    return None
+
+
+def _lancer_installateur(zip_path):
+    """Lance l'installateur de mise à jour, détaché, avec le ZIP fourni.
+
+    Renvoie None si le lancement a réussi (le serveur va s'arrêter juste après),
+    sinon un message d'erreur.
+    """
+    project_dir = Path(current_app.root_path)
+    installer_bat = project_dir / "deploiement" / "installer_mise_a_jour.bat"
+    lanceur_vbs = project_dir / "deploiement" / "lancer_installer_silencieux.vbs"
+
+    if not installer_bat.exists() or not lanceur_vbs.exists():
+        return (
+            "Installateur ou lanceur VBS introuvable dans deploiement\\. "
+            "Réinstallez DentalStock pour les rétablir."
+        )
+
+    try:
+        # wscript exécute le VBS et termine immédiatement (le VBS utilise
+        # WshShell.Run avec wait=False, donc le bat est détaché et survit à
+        # l'arrêt de Flask qui suivra).
+        subprocess.Popen(
+            ["wscript", str(lanceur_vbs), str(zip_path)],
+            cwd=str(project_dir),
+            close_fds=True,
+        )
+    except Exception as e:
+        return "Échec du lancement de l'installateur : %s" % e
+    return None
 
 
 @parametres_bp.route("/", methods=["GET", "POST"])
@@ -73,11 +133,7 @@ def editer():
         flash("Paramètres enregistrés.", "success")
         return redirect(url_for("parametres.editer"))
 
-    return render_template(
-        "parametres.html",
-        p=p,
-        demarrage_auto=startup_service.est_actif(),
-    )
+    return _rendre_parametres()
 
 
 @parametres_bp.route("/mise-a-jour", methods=["POST"])
@@ -103,18 +159,7 @@ def mise_a_jour():
     fichier.save(str(zip_path))
 
     # Validation : le ZIP doit contenir app.py ou wsgi.py à la racine
-    erreur = None
-    try:
-        with zipfile.ZipFile(zip_path) as zf:
-            noms = set(zf.namelist())
-            if "app.py" not in noms and "wsgi.py" not in noms:
-                erreur = (
-                    "Le ZIP ne ressemble pas à une archive DentalStock "
-                    "(absence de app.py / wsgi.py à la racine)."
-                )
-    except zipfile.BadZipFile:
-        erreur = "Le fichier n'est pas un ZIP valide."
-
+    erreur = _valider_zip_dentalstock(zip_path)
     if erreur:
         try:
             zip_path.unlink(missing_ok=True)
@@ -123,31 +168,63 @@ def mise_a_jour():
         flash(erreur, "danger")
         return redirect(url_for("parametres.editer"))
 
-    # Lance l'installateur via wscript + VBS = détachement complet et fiable sur Windows.
-    # subprocess.Popen avec DETACHED_PROCESS est inconsistant ; le VBS via WScript.Run
-    # garantit que le processus survit à l'arrêt de Flask qui suivra.
-    project_dir = Path(current_app.root_path)
-    installer_bat = project_dir / "deploiement" / "installer_mise_a_jour.bat"
-    lanceur_vbs = project_dir / "deploiement" / "lancer_installer_silencieux.vbs"
+    erreur = _lancer_installateur(zip_path)
+    if erreur:
+        flash(erreur, "danger")
+        return redirect(url_for("parametres.editer"))
 
-    if not installer_bat.exists() or not lanceur_vbs.exists():
+    return render_template("mise_a_jour_en_cours.html")
+
+
+@parametres_bp.route("/verifier-maj", methods=["GET"])
+@login_required
+def verifier_maj():
+    """Interroge GitHub pour savoir si une version plus récente est disponible,
+    puis réaffiche la page des réglages avec le résultat."""
+    return _rendre_parametres(maj_info=update_service.verifier())
+
+
+@parametres_bp.route("/mise-a-jour-en-ligne", methods=["POST"])
+@login_required
+def installer_maj():
+    """Télécharge la mise à jour depuis la dernière Release GitHub et l'applique."""
+    info = update_service.verifier()
+
+    if not info["ok"]:
+        flash(info["erreur"] or "Vérification des mises à jour impossible.", "danger")
+        return redirect(url_for("parametres.editer"))
+    if not info["maj_disponible"]:
         flash(
-            "Installateur ou lanceur VBS introuvable dans deploiement\\. "
-            "Réinstallez DentalStock pour les rétablir.",
-            "danger",
+            "Vous avez déjà la dernière version (%s)." % info["version_actuelle"],
+            "info",
+        )
+        return redirect(url_for("parametres.editer"))
+    if not info["url_zip"]:
+        flash(
+            "La version %s est disponible, mais aucun fichier de mise à jour "
+            "n'y est attaché. Utilisez la mise à jour par fichier." % info["version_distante"],
+            "warning",
         )
         return redirect(url_for("parametres.editer"))
 
     try:
-        # wscript exécute le VBS et termine immédiatement (le VBS utilise
-        # WshShell.Run avec wait=False, donc le bat est détaché).
-        subprocess.Popen(
-            ["wscript", str(lanceur_vbs), str(zip_path)],
-            cwd=str(project_dir),
-            close_fds=True,
-        )
+        zip_path = update_service.telecharger_zip(info["url_zip"])
     except Exception as e:
-        flash(f"Échec du lancement de l'installateur : {e}", "danger")
+        flash("Échec du téléchargement de la mise à jour : %s" % e, "danger")
+        return redirect(url_for("parametres.editer"))
+
+    erreur = _valider_zip_dentalstock(zip_path)
+    if erreur:
+        try:
+            Path(zip_path).unlink(missing_ok=True)
+        except OSError:
+            pass
+        flash("Mise à jour téléchargée invalide : %s" % erreur, "danger")
+        return redirect(url_for("parametres.editer"))
+
+    erreur = _lancer_installateur(zip_path)
+    if erreur:
+        flash(erreur, "danger")
         return redirect(url_for("parametres.editer"))
 
     return render_template("mise_a_jour_en_cours.html")

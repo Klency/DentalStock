@@ -112,16 +112,69 @@
     </div>
 </form>
 
+<div class="card shadow-sm mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Mise à jour en ligne</span>
+        <span class="badge bg-secondary">version installée&nbsp;: {{ version }}</span>
+    </div>
+    <div class="card-body">
+        {% if maj_info %}
+            {% if maj_info.erreur %}
+                <div class="alert alert-warning mb-3">
+                    Vérification impossible : {{ maj_info.erreur }}
+                </div>
+            {% elif maj_info.maj_disponible and maj_info.url_zip %}
+                <div class="alert alert-info mb-3">
+                    <strong>Nouvelle version {{ maj_info.version_distante }} disponible</strong>
+                    (vous avez la {{ maj_info.version_actuelle }}).
+                    {% if maj_info.notes %}
+                    <details class="mt-2">
+                        <summary class="small">Voir les nouveautés</summary>
+                        <pre class="small mb-0 mt-2" style="white-space:pre-wrap">{{ maj_info.notes }}</pre>
+                    </details>
+                    {% endif %}
+                </div>
+                <form method="post" action="{{ url_for('parametres.installer_maj') }}"
+                      onsubmit="return confirmerMajEnLigne();">
+                    <button type="submit" class="btn btn-warning" id="btn-maj-ligne">
+                        Installer la version {{ maj_info.version_distante }} maintenant
+                    </button>
+                </form>
+            {% elif maj_info.maj_disponible and not maj_info.url_zip %}
+                <div class="alert alert-warning mb-3">
+                    La version {{ maj_info.version_distante }} existe, mais aucun fichier
+                    de mise à jour n'y est attaché. Utilisez la mise à jour par fichier
+                    ci-dessous.
+                </div>
+            {% else %}
+                <div class="alert alert-success mb-3">
+                    Vous avez déjà la dernière version ({{ maj_info.version_actuelle }}).
+                </div>
+            {% endif %}
+        {% else %}
+            <p class="text-muted small mb-3">
+                Vérifie s'il existe une version plus récente publiée sur GitHub et
+                l'installe directement, sans manipuler de fichier. Vos données
+                (<code>stock.db</code>, images) sont préservées et sauvegardées.
+            </p>
+        {% endif %}
+        <a href="{{ url_for('parametres.verifier_maj') }}"
+           class="btn btn-outline-primary" id="btn-verifier-maj">
+            Vérifier les mises à jour
+        </a>
+    </div>
+</div>
+
 <form method="post" action="{{ url_for('parametres.mise_a_jour') }}"
       enctype="multipart/form-data" class="card shadow-sm mt-4"
       id="form-update"
       onsubmit="return confirmerMaj();">
-    <div class="card-header">Mise à jour de l'application</div>
+    <div class="card-header">Mise à jour par fichier (hors ligne / secours)</div>
     <div class="card-body">
         <p class="text-muted small">
-            Sélectionnez le ZIP de mise à jour généré sur le PC de développement
-            (fichier nommé <code>DentalStock_maj_AAAAMMJJ_HHMMSS.zip</code>).
-            L'app va :
+            Alternative sans Internet : sélectionnez un ZIP de mise à jour
+            (fichier nommé <code>DentalStock_maj_AAAAMMJJ_HHMMSS.zip</code> ou
+            <code>DentalStock-maj-vX.Y.Z.zip</code>). L'app va :
         </p>
         <ol class="small text-muted">
             <li>Valider que le ZIP est bien une archive DentalStock</li>
@@ -160,5 +213,26 @@ function confirmerMaj() {
     document.getElementById('btn-update').textContent = 'Envoi en cours…';
     return true;
 }
+
+function confirmerMajEnLigne() {
+    const msg =
+        "Télécharger et installer la mise à jour depuis GitHub ?\n\n" +
+        "L'application va se mettre à jour puis redémarrer.\n" +
+        "Vos données (stock.db, images) seront préservées et sauvegardées.\n\n" +
+        "Continuer ?";
+    if (!confirm(msg)) return false;
+    const b = document.getElementById('btn-maj-ligne');
+    if (b) { b.disabled = true; b.textContent = 'Téléchargement et installation…'; }
+    return true;
+}
+
+// Indique visuellement que la vérification (requête réseau) est en cours.
+(function () {
+    const v = document.getElementById('btn-verifier-maj');
+    if (v) v.addEventListener('click', function () {
+        v.classList.add('disabled');
+        v.textContent = 'Vérification…';
+    });
+})();
 </script>
 {% endblock %}

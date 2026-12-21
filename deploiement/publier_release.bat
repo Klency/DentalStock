@@ -57,6 +57,16 @@ if errorlevel 1 (
     goto :fin
 )
 
+REM --- Inscrire la version dans le fichier VERSION (lu par l'application) ---
+REM Ainsi le code publie connait son numero, et l'auto-mise a jour peut comparer.
+> "%PROJECT_DIR%\VERSION" echo !VERSION!
+git add VERSION >nul 2>&1
+git diff --cached --quiet
+if errorlevel 1 (
+    echo   Fichier VERSION mis a jour -> !VERSION!
+    git commit -q -m "Version !VERSION!"
+)
+
 REM --- Modifs non validees ? (le paquet les inclurait, pas le depot) ---
 set "DIRTY="
 for /f "delims=" %%s in ('git status --porcelain') do set "DIRTY=1"
@@ -73,14 +83,19 @@ echo [1/3] Envoi du code sur GitHub...
 git push
 
 echo.
-echo [2/3] Fabrication du paquet pret-a-l'emploi v!VERSION!...
+echo [2/3] Fabrication des paquets v!VERSION!...
+echo   - paquet complet (nouvelle installation)...
 set "DS_NOPAUSE=1"
 call "%PROJECT_DIR%\deploiement\creer_bundle_complet.bat" !VERSION!
+echo   - paquet de mise a jour leger (auto-maj dans l'application)...
+call "%PROJECT_DIR%\deploiement\creer_archive_mise_a_jour.bat" !VERSION!
 set "DS_NOPAUSE="
 
 set "BUNDLE=%USERPROFILE%\Desktop\DentalStock-complet-v!VERSION!.zip"
+set "MAJZIP=%USERPROFILE%\Desktop\DentalStock-maj-v!VERSION!.zip"
 set "INSTALLEUR=%PROJECT_DIR%\DentalStock-Installateur.exe"
-if not exist "!BUNDLE!"    ( echo ERREUR : paquet introuvable : !BUNDLE! & goto :fin )
+if not exist "!BUNDLE!"    ( echo ERREUR : paquet complet introuvable : !BUNDLE! & goto :fin )
+if not exist "!MAJZIP!"    ( echo ERREUR : paquet de mise a jour introuvable : !MAJZIP! & goto :fin )
 if not exist "!INSTALLEUR!" ( echo ERREUR : DentalStock-Installateur.exe introuvable. & echo Compilez-le d'abord : deploiement\sources_exe\compiler_exe.bat & goto :fin )
 
 echo.
@@ -88,10 +103,10 @@ echo [3/3] Publication de la Release v!VERSION! sur GitHub...
 gh release view v!VERSION! >nul 2>&1
 if errorlevel 1 (
     echo   Creation de la release v!VERSION!...
-    gh release create v!VERSION! --title "DentalStock v!VERSION!" --generate-notes "!INSTALLEUR!" "!BUNDLE!"
+    gh release create v!VERSION! --title "DentalStock v!VERSION!" --generate-notes "!INSTALLEUR!" "!BUNDLE!" "!MAJZIP!"
 ) else (
     echo   La release v!VERSION! existe deja : mise a jour des fichiers joints...
-    gh release upload v!VERSION! "!INSTALLEUR!" "!BUNDLE!" --clobber
+    gh release upload v!VERSION! "!INSTALLEUR!" "!BUNDLE!" "!MAJZIP!" --clobber
 )
 if errorlevel 1 ( echo. & echo ERREUR : la publication a echoue ^(voir messages ci-dessus^). & goto :fin )
 
