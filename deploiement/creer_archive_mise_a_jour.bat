@@ -34,8 +34,10 @@ if exist "!STAGING!" rmdir /S /Q "!STAGING!"
 mkdir "!STAGING!"
 if not exist "!STAGING!" goto :erreur_staging
 
-echo [1/2] Copie du code (sans donnees ni venv)...
-robocopy . "!STAGING!" /E /XD venv python_embed __pycache__ sauvegardes .git .vscode .idea .claude uploads /XF *.pyc *.log .DS_Store Thumbs.db import_data.json import_preview.txt stock.db /NFL /NDL /NJH /NJS /NC /NS /NP > nul
+echo [1/2] Copie du code (sans donnees, config ni cle locale)...
+REM On exclut aussi config.py et .secret_key : une mise a jour ne doit JAMAIS
+REM ecraser la configuration locale d'un poste ni y copier une cle de session.
+robocopy . "!STAGING!" /E /XD venv python_embed __pycache__ sauvegardes .git .vscode .idea .claude uploads /XF *.pyc *.log .DS_Store Thumbs.db import_data.json import_preview.txt stock.db *.db .secret_key config.py DentalStock-Installateur.exe /NFL /NDL /NJH /NJS /NC /NS /NP > nul
 if errorlevel 8 goto :erreur_robocopy
 
 echo [2/2] Compression dans le ZIP...
