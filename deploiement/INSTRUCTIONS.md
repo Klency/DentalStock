@@ -197,51 +197,76 @@ sécurité principale.
 
 ## 4. Publier et distribuer via GitHub (Releases)
 
-Le dépôt GitHub sert à **distribuer** l'application : les nouveaux cabinets la
-téléchargent, et les mises à jour y sont publiées sous forme de **Releases**
-(versions datées, avec un ZIP attaché).
+Le dépôt GitHub sert à **distribuer** l'application. Deux publics, deux chemins :
+
+- **Nouvelle installation** (nouveau cabinet) : l'utilisateur télécharge
+  **`DentalStock-Installateur.exe`** depuis la Release ; cet installeur graphique
+  télécharge le paquet **`DentalStock-complet-*.zip`** et installe tout
+  automatiquement (voir README).
+- **Mise à jour d'un cabinet déjà installé** : ZIP de mise à jour léger appliqué
+  par « Réglages → Mettre à jour » (préserve les données).
 
 > ⚠️ GitHub **ne met pas à jour** une installation existante tout seul. Une app
-> installée n'est pas un clone git : on continue d'utiliser le ZIP de mise à jour
-> + « Réglages → Mettre à jour » (section 2). GitHub est simplement l'endroit où
-> l'on **dépose** et où l'utilisateur **récupère** ce ZIP.
+> installée n'est pas un clone git. GitHub est l'endroit où l'on **dépose** les
+> fichiers et où l'installeur / l'utilisateur les **récupèrent**.
 
-### a) Publier une nouvelle version
+### Les fichiers (assets) d'une Release
+
+| Fichier | Fabriqué par | Rôle |
+|---|---|---|
+| `DentalStock-Installateur.exe` | `sources_exe\compiler_exe.bat` | Installeur graphique à télécharger (nouvelles installs) |
+| `DentalStock-complet-vX.Y.Z.zip` | `creer_bundle_complet.bat` | Paquet prêt-à-l'emploi (app + Python + dépendances) que l'installeur télécharge. **Son nom doit contenir « complet ».** |
+| `DentalStock-maj-*.zip` *(facultatif)* | `creer_archive_mise_a_jour.bat` | Mise à jour légère pour les cabinets déjà installés |
+
+### a) Publier une version
 
 Sur le PC de dev, une fois les modifications **testées** :
 
-1. **Versionne le code source** (le dépôt reste à jour) :
+1. **Versionner le code** (le dépôt reste à jour) :
    ```
    git add -A
    git commit -m "Description des changements"
    git push
    ```
-2. **Fabrique le ZIP de mise à jour** : double-clique sur
-   `deploiement\creer_archive_mise_a_jour.bat` → ZIP horodaté sur le Bureau
-   (ni `stock.db` ni `static/uploads/` dedans).
-3. **Crée la Release sur GitHub** :
-   - Page du dépôt → onglet **« Releases »** → **« Draft a new release »**.
-   - **Tag** : un numéro de version, ex. `v1.1.0` (choisir « Create new tag on publish »).
-   - **Titre** + notes : ce qui change, en clair pour l'utilisateur.
-   - **Attache le ZIP** de mise à jour (zone « Attach binaries by dropping them here »).
+2. **(Si** `Lanceur.cs` / `Installateur.cs` / `InstallateurGui.cs` **ont changé)**
+   recompiler les exes : `deploiement\sources_exe\compiler_exe.bat`
+3. **Fabriquer le paquet prêt-à-l'emploi** :
+   `deploiement\creer_bundle_complet.bat 1.1.0` → `DentalStock-complet-v1.1.0.zip`
+   sur le Bureau.
+4. *(Facultatif, pour les cabinets déjà installés)* `creer_archive_mise_a_jour.bat`
+   → ZIP de mise à jour léger.
+5. **Créer la Release sur GitHub** :
+   - Onglet **« Releases »** → **« Draft a new release »**.
+   - **Tag** : `vX.Y.Z` (ex. `v1.1.0`).
+   - **Titre** + notes (ce qui change, en clair).
+   - **Attacher** : `DentalStock-Installateur.exe` **et** `DentalStock-complet-vX.Y.Z.zip`
+     (+ le ZIP de mise à jour si fait).
    - **« Publish release »**.
 
-### b) Installer la mise à jour sur un cabinet
+> ⚠️ L'installeur télécharge **toujours** le paquet « complet » de la Release la
+> plus récente. Veille donc à ce que **chaque** nouvelle Release contienne un
+> `*complet*.zip` à jour (et l'installeur, qui est minuscule).
 
-1. Télécharger le ZIP depuis la page de la Release (section « Assets »).
-2. L'appliquer comme d'habitude : **Réglages → Mettre à jour** dans l'app, ou
-   glisser le ZIP sur `deploiement\installer_mise_a_jour.bat`.
+### b) Nouvelle installation (côté utilisateur)
+
+Télécharger `DentalStock-Installateur.exe` sur la Release → double-clic →
+« Installer » → « Lancer DentalStock ». (Détails dans le README.)
+
+### c) Mettre à jour un cabinet déjà installé
+
+1. Télécharger le ZIP de mise à jour depuis la Release.
+2. L'appliquer : **Réglages → Mettre à jour** dans l'app, ou glisser le ZIP sur
+   `deploiement\installer_mise_a_jour.bat`.
 3. Les données (`stock.db`) et les images sont préservées (voir section 2).
 
 > **Convention de versions (SemVer)** — `vMAJEUR.MINEUR.CORRECTIF` :
 > le dernier chiffre pour un correctif, le deuxième pour une nouvelle
 > fonctionnalité, le premier pour un changement majeur/incompatible.
 
-### c) Première mise en ligne (une seule fois)
+### d) Première mise en ligne (une seule fois)
 
 L'initialisation du dépôt (création sur GitHub, `git init`, premier commit,
-`git push`) est décrite dans le **README** et a déjà été préparée sur le PC de
-dev. Les publications suivantes se limitent au point **a)** ci-dessus.
+`git push`) est décrite dans le **README** et a déjà été réalisée.
 
 ---
 
@@ -253,9 +278,14 @@ Quel que soit le script utilisé, ces éléments ne sont **jamais** copiés
 - `venv\` — environnement Python (recréé à chaque PC)
 - `__pycache__\` (à tous les niveaux) — cache compilé Python
 - `sauvegardes\` — anciennes sauvegardes locales, inutiles à transférer
-- `.git\`, `.vscode\`, `.idea\` — dossiers d'outils de dev
+- `.git\`, `.vscode\`, `.idea\`, `.claude\` — dossiers d'outils de dev
 - `*.pyc`, `Thumbs.db`, `.DS_Store` — fichiers générés
 - `scripts\import_data.json` — fichier temporaire d'import xlsx
+
+En plus, le paquet **« complet »** (`creer_bundle_complet.bat`) exclut les
+**données** du cabinet : `stock.db` (et tout `*.db`), `static\uploads\`, le
+fichier `.secret_key`, ainsi que `DentalStock-Installateur.exe`. Le paquet livré
+contient donc l'app + Python, mais démarre sur une **base vide**.
 
 ---
 

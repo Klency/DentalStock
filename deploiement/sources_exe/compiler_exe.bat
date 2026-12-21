@@ -55,19 +55,30 @@ set "ICONOPT="
 if exist "%RACINE%\dentalstock.ico" set "ICONOPT=/win32icon:"%RACINE%\dentalstock.ico""
 
 REM --- 1) Lanceur : DentalStock.exe (winexe = pas de fenetre noire) ---
-echo [1/2] Compilation de DentalStock.exe...
+echo [1/3] Compilation de DentalStock.exe...
 "!CSC!" /nologo /noconfig /target:winexe /optimize+ ^
     /reference:System.dll /reference:System.Windows.Forms.dll ^
     !ICONOPT! ^
     /out:"%RACINE%\DentalStock.exe" "%SRC%Lanceur.cs"
 if errorlevel 1 goto :erreur_compil
 
-REM --- 2) Installateur : "Installation DentalStock.exe" (console) ---
-echo [2/2] Compilation de "Installation DentalStock.exe"...
+REM --- 2) Installateur en dossier : "Installation DentalStock.exe" (console, reparation) ---
+echo [2/3] Compilation de "Installation DentalStock.exe"...
 "!CSC!" /nologo /noconfig /target:exe /optimize+ ^
     /reference:System.dll ^
     !ICONOPT! ^
     /out:"%RACINE%\Installation DentalStock.exe" "%SRC%Installateur.cs"
+if errorlevel 1 goto :erreur_compil
+
+REM --- 3) Installeur graphique autonome : DentalStock-Installateur.exe ---
+REM     (celui que l'utilisateur telecharge depuis la Release GitHub ; winexe = sans console)
+echo [3/3] Compilation de DentalStock-Installateur.exe...
+"!CSC!" /nologo /noconfig /target:winexe /optimize+ ^
+    /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll ^
+    /reference:System.Windows.Forms.dll ^
+    /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll ^
+    !ICONOPT! ^
+    /out:"%RACINE%\DentalStock-Installateur.exe" "%SRC%InstallateurGui.cs"
 if errorlevel 1 goto :erreur_compil
 
 echo.
@@ -75,8 +86,9 @@ echo ============================================================
 echo  COMPILATION REUSSIE
 echo ============================================================
 echo  Generes a la racine du projet :
-echo    DentalStock.exe
-echo    Installation DentalStock.exe
+echo    DentalStock.exe                 (lanceur quotidien)
+echo    Installation DentalStock.exe    (reparation en dossier)
+echo    DentalStock-Installateur.exe    (installeur a publier sur la Release)
 echo ============================================================
 goto :fin
 

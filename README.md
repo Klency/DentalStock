@@ -33,19 +33,24 @@ connectés au même Wi-Fi.
 
 ## Installation rapide (utilisateur final, Windows)
 
-> Aucune compétence technique requise. Internet est nécessaire **au premier
-> lancement seulement** (téléchargement d'un Python autonome, ~30 Mo).
+> Aucune compétence technique requise. Un seul fichier à télécharger, une
+> connexion Internet le temps de l'installation.
 
-1. **Télécharger le projet** : bouton vert **« Code » → « Download ZIP »** en haut
-   de cette page, puis décompresser dans un dossier simple, par ex. `C:\Apps\DentalStock\`
-   (évitez `Documents`/`Bureau` qui peuvent être synchronisés dans le cloud).
-2. Double-cliquer **une seule fois** sur **`Installation DentalStock.exe`**
-   (installe le moteur Python, autorise le pare-feu, crée les raccourcis et le
-   démarrage automatique).
-3. Pour utiliser au quotidien : double-cliquer sur **`DentalStock.exe`**
-   (ou le raccourci **DentalStock** du Bureau).
+1. Ouvrir l'onglet **[Releases](../../releases)** du dépôt et télécharger le fichier
+   **`DentalStock-Installateur.exe`** (dans *Assets*).
+2. **Double-cliquer** dessus. Une fenêtre d'installation s'ouvre : cliquer sur
+   **« Installer »** (laisser le dossier proposé par défaut). L'installeur
+   télécharge l'application, configure le pare-feu et crée les raccourcis
+   automatiquement — avec une barre de progression, sans fenêtre technique.
+3. À la fin, cliquer sur **« Lancer DentalStock »**. Au quotidien, utiliser le
+   raccourci **DentalStock** créé sur le Bureau.
 
-➡️ Le mode d'emploi détaillé est dans **[`LISEZMOI.txt`](LISEZMOI.txt)**.
+> 🛡️ L'exécutable n'étant pas signé numériquement, Windows peut afficher au
+> premier lancement *« Windows a protégé votre ordinateur »* →
+> **Informations complémentaires → Exécuter quand même**. C'est sans danger
+> (c'est votre propre logiciel).
+
+➡️ Mode d'emploi détaillé : **[`LISEZMOI.txt`](LISEZMOI.txt)**.
 
 Au tout premier démarrage, la base de données est **créée vide automatiquement** :
 vous commencez sur une installation saine.
