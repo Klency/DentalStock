@@ -23,6 +23,14 @@ set "VERSION=%~1"
 if "%VERSION%"=="" set /p VERSION=Numero de version (ex. 1.1.0) :
 if "%VERSION%"=="" ( echo Numero de version requis. & goto :fin )
 
+REM --- Ignorer un eventuel jeton limite present dans l'environnement ---
+REM gh utilise GH_TOKEN / GITHUB_TOKEN en priorite s'ils existent. Si ce poste a
+REM un jeton en lecture seule (il ne peut pas creer de release -> erreur 403), on
+REM le neutralise ICI (uniquement pour ce script) afin d'utiliser la connexion
+REM 'gh auth login' faite au navigateur, qui a les droits d'ecriture.
+set "GH_TOKEN="
+set "GITHUB_TOKEN="
+
 REM --- GitHub CLI present ? ---
 where gh >nul 2>&1
 if errorlevel 1 (
@@ -37,8 +45,15 @@ REM --- Connecte a GitHub ? ---
 gh auth status >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo ERREUR : vous n'etes pas connecte a GitHub.
-    echo   Lancez une fois :  gh auth login
+    echo ERREUR : pas de connexion GitHub utilisable pour publier.
+    echo.
+    echo   Connectez-vous une seule fois, dans cet ordre :
+    echo     set "GH_TOKEN="
+    echo     gh auth login
+    echo   puis choisissez : GitHub.com  ^>  HTTPS  ^>  "Login with a web browser"
+    echo   et autorisez dans le navigateur.
+    echo.
+    echo   Relancez ensuite :  deploiement\publier_release.bat %VERSION%
     goto :fin
 )
 
