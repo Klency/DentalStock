@@ -220,16 +220,37 @@ Le dépôt GitHub sert à **distribuer** l'application. Deux publics, deux chemi
 
 ### a) Publier une version
 
-Sur le PC de dev, une fois les modifications **testées** :
+#### En UNE commande (recommandé)
 
-1. **Versionner le code** (le dépôt reste à jour) :
+Après avoir validé ton code (`git commit`), lance simplement :
+
+```
+deploiement\publier_release.bat 1.1.0
+```
+
+Ce script enchaîne tout : `git push`, fabrication du paquet « complet », puis
+création de la Release `v1.1.0` sur GitHub **avec l'installeur et le paquet déjà
+attachés**. Si la release existe déjà, il met simplement ses fichiers à jour.
+
+**Prérequis, une seule fois :**
+
+- Installer GitHub CLI : `winget install --id GitHub.cli`
+- Se connecter : `gh auth login` (suivre le navigateur)
+
+> Après avoir modifié `InstallateurGui.cs` (ou les autres `.cs`), pense à
+> recompiler l'installeur avant de publier :
+> `deploiement\sources_exe\compiler_exe.bat`.
+
+#### Méthode manuelle équivalente (sans GitHub CLI)
+
+1. **Versionner le code** :
    ```
    git add -A
    git commit -m "Description des changements"
    git push
    ```
-2. **(Si** `Lanceur.cs` / `Installateur.cs` / `InstallateurGui.cs` **ont changé)**
-   recompiler les exes : `deploiement\sources_exe\compiler_exe.bat`
+2. **(Si les `.cs` ont changé)** recompiler les exes :
+   `deploiement\sources_exe\compiler_exe.bat`
 3. **Fabriquer le paquet prêt-à-l'emploi** :
    `deploiement\creer_bundle_complet.bat 1.1.0` → `DentalStock-complet-v1.1.0.zip`
    sur le Bureau.

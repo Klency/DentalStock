@@ -1,0 +1,95 @@
+@echo off
+REM ============================================================
+REM  Publie une version de DentalStock sur GitHub en UNE commande.
+REM
+REM  Enchaine tout automatiquement :
+REM    1. git push (envoi du code)
+REM    2. fabrication du paquet "complet" pret-a-l'emploi
+REM    3. creation (ou mise a jour) de la Release GitHub + envoi
+REM       de l'installeur et du paquet en pieces jointes
+REM
+REM  PREREQUIS (une seule fois) :
+REM    - Installer GitHub CLI :  winget install --id GitHub.cli
+REM    - Se connecter         :  gh auth login   (via le navigateur)
+REM
+REM  USAGE :  publier_release.bat 1.1.0
+REM ============================================================
+setlocal EnableDelayedExpansion
+
+cd /d "%~dp0.."
+set "PROJECT_DIR=%CD%"
+
+set "VERSION=%~1"
+if "%VERSION%"=="" set /p VERSION=Numero de version (ex. 1.1.0) :
+if "%VERSION%"=="" ( echo Numero de version requis. & goto :fin )
+
+REM --- GitHub CLI present ? ---
+where gh >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo ERREUR : GitHub CLI ^(gh^) est introuvable.
+    echo   Installez-le une fois :  winget install --id GitHub.cli
+    echo   Puis fermez / rouvrez cette fenetre.
+    goto :fin
+)
+
+REM --- Connecte a GitHub ? ---
+gh auth status >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo ERREUR : vous n'etes pas connecte a GitHub.
+    echo   Lancez une fois :  gh auth login
+    goto :fin
+)
+
+REM --- Modifs non validees ? (le paquet les inclurait, pas le depot) ---
+set "DIRTY="
+for /f "delims=" %%s in ('git status --porcelain') do set "DIRTY=1"
+if defined DIRTY (
+    echo.
+    echo ATTENTION : des modifications ne sont pas encore validees ^(git commit^).
+    echo Le paquet inclura ces modifications, mais le code pousse sur GitHub non.
+    set /p OK=Continuer quand meme ? [O/N] :
+    if /I not "!OK!"=="O" goto :fin
+)
+
+echo.
+echo [1/3] Envoi du code sur GitHub...
+git push
+
+echo.
+echo [2/3] Fabrication du paquet pret-a-l'emploi v!VERSION!...
+set "DS_NOPAUSE=1"
+call "%PROJECT_DIR%\deploiement\creer_bundle_complet.bat" !VERSION!
+set "DS_NOPAUSE="
+
+set "BUNDLE=%USERPROFILE%\Desktop\DentalStock-complet-v!VERSION!.zip"
+set "INSTALLEUR=%PROJECT_DIR%\DentalStock-Installateur.exe"
+if not exist "!BUNDLE!"    ( echo ERREUR : paquet introuvable : !BUNDLE! & goto :fin )
+if not exist "!INSTALLEUR!" ( echo ERREUR : DentalStock-Installateur.exe introuvable. & echo Compilez-le d'abord : deploiement\sources_exe\compiler_exe.bat & goto :fin )
+
+echo.
+echo [3/3] Publication de la Release v!VERSION! sur GitHub...
+gh release view v!VERSION! >nul 2>&1
+if errorlevel 1 (
+    echo   Creation de la release v!VERSION!...
+    gh release create v!VERSION! --title "DentalStock v!VERSION!" --generate-notes "!INSTALLEUR!" "!BUNDLE!"
+) else (
+    echo   La release v!VERSION! existe deja : mise a jour des fichiers joints...
+    gh release upload v!VERSION! "!INSTALLEUR!" "!BUNDLE!" --clobber
+)
+if errorlevel 1 ( echo. & echo ERREUR : la publication a echoue ^(voir messages ci-dessus^). & goto :fin )
+
+echo.
+echo ============================================================
+echo  RELEASE v!VERSION! PUBLIEE AVEC SUCCES
+echo ============================================================
+echo  Telechargement pour les utilisateurs :
+echo    https://github.com/Klency/DentalStock/releases/latest
+echo  ^(ils telechargent DentalStock-Installateur.exe et cliquent Installer^)
+echo ============================================================
+
+:fin
+echo.
+pause
+endlocal

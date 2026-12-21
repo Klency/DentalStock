@@ -98,5 +98,5 @@ echo ERREUR : la compilation a echoue (voir messages ci-dessus).
 
 :fin
 echo.
-pause
+if not defined DS_NOPAUSE pause
 endlocal

@@ -104,6 +104,8 @@ goto :fin
 :fin
 if exist "!STAGING!" rmdir /S /Q "!STAGING!"
 echo.
-echo Appuyez sur une touche pour fermer cette fenetre...
-pause > nul
+if not defined DS_NOPAUSE (
+    echo Appuyez sur une touche pour fermer cette fenetre...
+    pause > nul
+)
 endlocal
