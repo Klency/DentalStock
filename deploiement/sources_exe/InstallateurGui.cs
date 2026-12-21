@@ -342,18 +342,24 @@ class DentalStockInstallateurGui
     /// <summary>Extrait le ZIP dans dest en écrasant, mais sans jamais toucher à une base stock.db déjà présente.</summary>
     static void ExtraireZip(string zip, string dest)
     {
+        char sep = Path.DirectorySeparatorChar;
         using (ZipArchive archive = ZipFile.OpenRead(zip))
         {
             foreach (ZipArchiveEntry entry in archive.Entries)
             {
-                string cible = Path.Combine(dest, entry.FullName.Replace('/', Path.DirectorySeparatorChar));
-                if (entry.FullName.EndsWith("/"))
+                string full = entry.FullName;
+                string cible = Path.Combine(dest, full.Replace('/', sep).Replace('\\', sep));
+
+                // Entree de dossier : le nom se termine par un separateur, qui peut
+                // etre '/' ou '\' selon l'outil de compression (Compress-Archive de
+                // PowerShell utilise '\'). On cree le dossier et on passe.
+                if (full.EndsWith("/") || full.EndsWith("\\"))
                 {
                     Directory.CreateDirectory(cible);
                     continue;
                 }
                 string dossierParent = Path.GetDirectoryName(cible);
-                if (dossierParent.Length > 0) Directory.CreateDirectory(dossierParent);
+                if (!string.IsNullOrEmpty(dossierParent)) Directory.CreateDirectory(dossierParent);
 
                 if (string.Equals(Path.GetFileName(cible), "stock.db", StringComparison.OrdinalIgnoreCase)
                     && File.Exists(cible))
