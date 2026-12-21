@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+{% block title %}{% if item %}Modifier{% else %}Nouvel item{% endif %} · DentalStock{% endblock %}
+
+{% block content %}
+<a href="{{ retour_url or url_for('items.liste') }}" class="btn btn-outline-secondary btn-sm mb-2">
+    ← Retour à la liste
+</a>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h1 class="h3 mb-0">{% if item %}Modifier « {{ item.nom }} »{% else %}Nouvel item{% endif %}</h1>
+    {% if item and item.archive %}
+        <span class="badge bg-secondary">Item archivé</span>
+    {% endif %}
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card shadow-sm">
+    {# Le champ cache propage l'URL de retour a travers le POST #}
+    <input type="hidden" name="retour" value="{{ retour_url or '' }}">
+    <div class="card-body">
+
+        <div class="row">
+            <div class="col-md-8">
+                <div class="mb-3">
+                    <label for="nom" class="form-label">Nom</label>
+                    <input type="text" class="form-control" id="nom" name="nom"
+                           value="{{ item.nom if item else '' }}" required autofocus>
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-end mb-1 flex-wrap gap-2">
+                        <label for="reference-current" class="form-label mb-0">Référence fournisseur</label>
+                        <select id="ref-supplier-picker" class="form-select form-select-sm"
+                                style="width: auto; max-width: 100%;">
+                            <option value="">— Aucun fournisseur coché —</option>
+                        </select>
+                    </div>
+                    <input type="text" class="form-control" id="reference-current"
+                           placeholder="Cochez d'abord un fournisseur ci-dessous"
+                           disabled>
+
+                    <div class="mt-2 ps-2 border-start border-3">
+                        <label class="form-label small text-muted mb-1">Conditionnement de commande</label>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="cond-mode"
+                                   id="cond-unite" value="unite" checked disabled>
+                            <label class="form-check-label small" for="cond-unite">À l'unité</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="cond-mode"
+                                   id="cond-paquet" value="paquet" disabled>
+                            <label class="form-check-label small" for="cond-paquet">En</label>
+                        </div>
+                        <input type="text" class="form-control form-control-sm d-inline-block"
+                               id="cond-paquet-libelle" maxlength="30" value="paquet"
+                               style="width: 110px;" placeholder="paquet" disabled>
+                        <span class="small text-muted">de</span>
+                        <input type="number" class="form-control form-control-sm d-inline-block"
+                               id="cond-paquet-quantite" min="1" max="9999"
+                               style="width: 90px;" placeholder="ex: 50" disabled>
+                        <span class="small text-muted ms-1" id="cond-paquet-unite">unité(s)</span>
+                    </div>
+
+                    <input type="hidden" id="conditionnements-json" name="conditionnements_json" value="{}">
+                    <div class="form-text">
+                        Chaque fournisseur peut avoir sa propre référence ET son propre conditionnement.
+                        Remplacez « paquet » par « carton », « blister », « boîte »… : ce mot sera
+                        repris tel quel dans la commande fournisseur (ex. « En carton de 50 »).
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-6 col-md-3">
+                        <label for="quantite" class="form-label">Quantité</label>
+                        <input type="number" class="form-control" id="quantite" name="quantite"
+                               value="{{ item.quantite if item else 0 }}" min="0" required>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label for="unite" class="form-label">Unité</label>
+                        <input type="text" class="form-control" id="unite" name="unite"
+                               value="{{ item.unite if item else 'unité' }}">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label for="stock_min" class="form-label">Stock min</label>
+                        <input type="number" class="form-control" id="stock_min" name="stock_min"
+                               value="{{ item.stock_min if item else 0 }}" min="0" required>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label for="stock_max" class="form-label">Stock max</label>
+                        <input type="number" class="form-control" id="stock_max" name="stock_max"
+                               value="{{ item.stock_max if item else 0 }}" min="0" required>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4 mt-3 mt-md-0">
+                <label class="form-label">Image</label>
+                <div class="border rounded p-2 text-center bg-light">
+                    {% if item and item.image_filename %}
+                        <img src="{{ url_for('static', filename='uploads/' ~ item.image_filename) }}"
+                             alt="{{ item.nom }}" class="img-fluid mb-2 item-thumb-large">
+                        <div class="form-check small">
+                            <input class="form-check-input" type="checkbox" id="supprimer_image" name="supprimer_image">
+                            <label class="form-check-label" for="supprimer_image">Supprimer l'image actuelle</label>
+                        </div>
+                    {% else %}
+                        <div class="text-muted small py-3">Aucune image</div>
+                    {% endif %}
+                    <input type="file" class="form-control form-control-sm mt-2" name="image" accept="image/*">
+                    <div class="form-text small">PNG, JPG, GIF, WEBP — 5 Mo max.</div>
+                </div>
+            </div>
+        </div>
+
+        <hr>
+
+        <h2 class="h6">Catégories</h2>
+        {% if not categories %}
+            <p class="text-muted">
+                Aucune catégorie. <a href="{{ url_for('categories.nouveau') }}">Créer une catégorie</a>.
+            </p>
+        {% else %}
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            {% for c in categories %}
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox"
+                       name="categorie_ids" value="{{ c.id }}"
+                       id="cat_{{ c.id }}"
+                       {% if item and c.id in cat_ids_associes %}checked{% endif %}>
+                <label class="form-check-label badge" for="cat_{{ c.id }}"
+                       style="background-color: {{ c.couleur }}; cursor: pointer;">
+                    {{ c.nom }}
+                </label>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <hr>
+
+        <h2 class="h6">Fournisseurs</h2>
+        {% if not fournisseurs %}
+            <p class="text-muted">
+                Aucun fournisseur enregistré.
+                <a href="{{ url_for('fournisseurs.nouveau') }}">Créer un fournisseur</a>.
+            </p>
+        {% else %}
+        <p class="small text-muted">Cochez les fournisseurs possibles et choisissez celui par défaut.</p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 50px">Choisir</th>
+                        <th>Fournisseur</th>
+                        <th style="width: 120px" class="text-center">Par défaut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in fournisseurs %}
+                    <tr>
+                        <td>
+                            <input class="form-check-input" type="checkbox"
+                                   name="fournisseur_ids" value="{{ f.id }}"
+                                   id="f_check_{{ f.id }}"
+                                   {% if item and f.id in ids_associes %}checked{% endif %}>
+                        </td>
+                        <td>
+                            <label for="f_check_{{ f.id }}" class="mb-0">{{ f.nom }}</label>
+                            {% if f.email %}<span class="text-muted small">— {{ f.email }}</span>{% endif %}
+                        </td>
+                        <td class="text-center">
+                            <input class="form-check-input" type="radio"
+                                   name="fournisseur_defaut" value="{{ f.id }}"
+                                   {% if item and defaut_id == f.id %}checked{% endif %}>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card-footer d-flex justify-content-between flex-wrap gap-2">
+        <a href="{{ retour_url or url_for('items.liste') }}" class="btn btn-link">Annuler</a>
+        <div class="d-flex gap-2 flex-wrap">
+            {% if item %}
+                {% if item.archive %}
+                <button type="button" class="btn btn-outline-success"
+                        onclick="document.getElementById('form-desarchiver').submit();">
+                    Désarchiver
+                </button>
+                {% else %}
+                <button type="button" class="btn btn-outline-warning"
+                        onclick="if(confirm('Archiver « {{ item.nom|e }} » ? Il ne sera plus affiché dans la liste ni dans \'À commander\'.')) document.getElementById('form-archiver').submit();">
+                    Archiver
+                </button>
+                {% endif %}
+                <button type="button" class="btn btn-outline-danger"
+                        data-bs-toggle="modal" data-bs-target="#confirmDelete">Supprimer</button>
+            {% endif %}
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+    </div>
+</form>
+
+<script>
+(function () {
+    // Gere la liste deroulante de "Reference fournisseur" + conditionnement.
+    // Chaque fournisseur a sa propre paire {reference, paquet_quantite}.
+    const FOURNISSEURS = {
+        {% for f in fournisseurs %}{{ f.id }}: {{ f.nom|tojson }}{% if not loop.last %}, {% endif %}{% endfor %}
+    };
+    const conditionnements = {{ conditionnements_par_fournisseur|tojson }};
+
+    const picker = document.getElementById('ref-supplier-picker');
+    const refInput = document.getElementById('reference-current');
+    const radioUnite = document.getElementById('cond-unite');
+    const radioPaquet = document.getElementById('cond-paquet');
+    const paquetQte = document.getElementById('cond-paquet-quantite');
+    const paquetLibelle = document.getElementById('cond-paquet-libelle');
+    const paquetUnite = document.getElementById('cond-paquet-unite');
+    const uniteItemInput = document.getElementById('unite');
+    const hidden = document.getElementById('conditionnements-json');
+    let derniereSelection = null;
+
+    function fournisseursActifs() {
+        return Array.from(document.querySelectorAll('input[name="fournisseur_ids"]:checked'))
+            .map(cb => cb.value);
+    }
+
+    function fournisseurDefautActif() {
+        const radio = document.querySelector('input[name="fournisseur_defaut"]:checked');
+        return radio ? radio.value : null;
+    }
+
+    function setEnabled(on) {
+        refInput.disabled = !on;
+        radioUnite.disabled = !on;
+        radioPaquet.disabled = !on;
+        paquetQte.disabled = !on || !radioPaquet.checked;
+        paquetLibelle.disabled = !on || !radioPaquet.checked;
+    }
+
+    function rebuildDropdown() {
+        const actifs = fournisseursActifs();
+        sauvegarderChamps();
+        picker.innerHTML = '';
+        if (actifs.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = '— Aucun fournisseur coché —';
+            picker.appendChild(opt);
+            picker.disabled = true;
+            refInput.value = '';
+            refInput.placeholder = "Cochez d'abord un fournisseur ci-dessous";
+            radioUnite.checked = true;
+            paquetQte.value = '';
+            paquetLibelle.value = 'paquet';
+            setEnabled(false);
+            derniereSelection = null;
+            return;
+        }
+        picker.disabled = false;
+        refInput.placeholder = 'ex: REF-12345';
+        setEnabled(true);
+
+        const defautId = fournisseurDefautActif();
+        actifs.forEach(fid => {
+            const opt = document.createElement('option');
+            opt.value = fid;
+            const nom = FOURNISSEURS[fid] || '?';
+            opt.textContent = (fid === defautId) ? `${nom} (par défaut)` : nom;
+            picker.appendChild(opt);
+        });
+
+        const preselect = (defautId && actifs.includes(defautId)) ? defautId : actifs[0];
+        picker.value = preselect;
+        chargerChamps(preselect);
+    }
+
+    function sauvegarderChamps() {
+        if (derniereSelection === null) return;
+        const pq = radioPaquet.checked ? parseInt(paquetQte.value, 10) : null;
+        conditionnements[derniereSelection] = {
+            reference: refInput.value,
+            paquet_quantite: (pq && pq > 0) ? pq : null,
+            paquet_libelle: radioPaquet.checked ? (paquetLibelle.value.trim() || 'paquet') : null,
+        };
+    }
+
+    function chargerChamps(fid) {
+        derniereSelection = fid;
+        const data = conditionnements[fid] || {};
+        refInput.value = data.reference || '';
+        paquetLibelle.value = data.paquet_libelle || 'paquet';
+        if (data.paquet_quantite && data.paquet_quantite > 0) {
+            radioPaquet.checked = true;
+            paquetQte.value = data.paquet_quantite;
+            paquetQte.disabled = false;
+            paquetLibelle.disabled = false;
+        } else {
+            radioUnite.checked = true;
+            paquetQte.value = '';
+            paquetQte.disabled = true;
+            paquetLibelle.disabled = true;
+        }
+    }
+
+    function majUniteAffichee() {
+        paquetUnite.textContent = (uniteItemInput && uniteItemInput.value)
+            ? uniteItemInput.value + '(s)'
+            : 'unité(s)';
+    }
+
+    picker.addEventListener('change', function () {
+        sauvegarderChamps();
+        chargerChamps(picker.value);
+    });
+    refInput.addEventListener('input', sauvegarderChamps);
+    paquetQte.addEventListener('input', sauvegarderChamps);
+    paquetLibelle.addEventListener('input', sauvegarderChamps);
+    radioUnite.addEventListener('change', function () {
+        paquetQte.disabled = true;
+        paquetQte.value = '';
+        paquetLibelle.disabled = true;
+        sauvegarderChamps();
+    });
+    radioPaquet.addEventListener('change', function () {
+        paquetQte.disabled = false;
+        paquetLibelle.disabled = false;
+        if (!paquetLibelle.value.trim()) paquetLibelle.value = 'paquet';
+        if (!paquetQte.value) paquetQte.focus();
+        sauvegarderChamps();
+    });
+
+    if (uniteItemInput) uniteItemInput.addEventListener('input', majUniteAffichee);
+
+    document.querySelectorAll('input[name="fournisseur_ids"]').forEach(cb => {
+        cb.addEventListener('change', rebuildDropdown);
+    });
+    document.querySelectorAll('input[name="fournisseur_defaut"]').forEach(rb => {
+        rb.addEventListener('change', rebuildDropdown);
+    });
+
+    const form = picker.closest('form');
+    if (form) {
+        form.addEventListener('submit', function () {
+            sauvegarderChamps();
+            const actifs = fournisseursActifs();
+            const out = {};
+            actifs.forEach(fid => {
+                const c = conditionnements[fid] || {};
+                out[fid] = {
+                    reference: c.reference || '',
+                    paquet_quantite: c.paquet_quantite || null,
+                    paquet_libelle: c.paquet_quantite ? (c.paquet_libelle || 'paquet') : null,
+                };
+            });
+            hidden.value = JSON.stringify(out);
+        });
+    }
+
+    majUniteAffichee();
+    rebuildDropdown();
+})();
+</script>
+
+{% if item %}
+<form id="form-archiver" method="post" action="{{ url_for('items.archiver', item_id=item.id) }}" class="d-none"></form>
+<form id="form-desarchiver" method="post" action="{{ url_for('items.desarchiver', item_id=item.id) }}" class="d-none"></form>
+
+<div class="modal fade" id="confirmDelete" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Supprimer « {{ item.nom }} » ?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>
+                    <strong>Suppression définitive</strong> — l'historique des mouvements est aussi effacé.
+                </p>
+                <p class="small text-muted mb-0">
+                    Si vous voulez juste masquer l'item sans perdre l'historique,
+                    utilisez plutôt « Archiver ».
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-link" data-bs-dismiss="modal">Annuler</button>
+                <form method="post" action="{{ url_for('items.supprimer', item_id=item.id) }}">
+                    <button type="submit" class="btn btn-danger">Supprimer définitivement</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}À commander · DentalStock{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 mb-0">Items à commander</h1>
+    <a href="{{ url_for('commandes.historique') }}" class="btn btn-outline-secondary btn-sm">Historique</a>
+</div>
+
+{% if not smtp_ok %}
+<div class="alert alert-warning">
+    <strong>SMTP Gmail non configuré.</strong>
+    Renseignez-le dans <a href="{{ url_for('parametres.editer') }}">les paramètres</a>
+    pour activer l'envoi automatique. En attendant, vous pouvez copier le texte du mail.
+</div>
+{% endif %}
+
+{% if nb_en_commande %}
+<div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <strong>{{ nb_en_commande }}</strong> item(s) sous le seuil ne sont pas listés ici :
+        une commande est <strong>déjà en cours</strong> pour eux.
+    </div>
+    <a href="{{ url_for('commandes.historique') }}" class="btn btn-sm btn-outline-info">
+        Voir les commandes en cours
+    </a>
+</div>
+{% endif %}
+
+{% if not groupes %}
+<div class="alert {% if nb_en_commande %}alert-info{% else %}alert-success{% endif %}">
+    {% if nb_en_commande %}
+        Tous les items sous le seuil ont déjà une commande en cours — rien d'autre à commander pour le moment.
+    {% else %}
+        Aucun item sous le seuil minimum. Le stock est OK.
+    {% endif %}
+</div>
+{% else %}
+{% for fournisseur, items in groupes %}
+<div class="card shadow-sm mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <strong>{{ fournisseur.nom if fournisseur else 'Sans fournisseur' }}</strong>
+            {% if fournisseur and fournisseur.email %}
+                <span class="text-muted small">· {{ fournisseur.email }}</span>
+            {% endif %}
+            <span class="badge bg-secondary ms-2">{{ items|length }} item(s)</span>
+        </div>
+        {% if fournisseur %}
+            <a href="{{ url_for('commandes.preparer', fournisseur_id=fournisseur.id) }}"
+               class="btn btn-primary btn-sm">Préparer le mail</a>
+        {% else %}
+            <span class="text-muted small">Assignez un fournisseur à ces items pour pouvoir commander.</span>
+        {% endif %}
+    </div>
+    <ul class="list-group list-group-flush">
+        {% for item in items %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-2 flex-wrap">
+            <div class="d-flex align-items-center gap-2">
+                {% if item.image_filename %}
+                <img src="{{ url_for('static', filename='uploads/' ~ item.image_filename) }}"
+                     alt="{{ item.nom }}" class="item-thumb-mini">
+                {% endif %}
+                <div>
+                    <div class="fw-semibold">{{ item.nom }}</div>
+                    <div class="small text-muted">
+                        Stock : {{ item.quantite }} / min {{ item.stock_min }} / max {{ item.stock_max }}
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                {% if item.fournisseurs|length > 1 %}
+                <form method="post" action="{{ url_for('commandes.changer_defaut_fournisseur', item_id=item.id) }}">
+                    <select name="fournisseur_id" class="form-select form-select-sm"
+                            onchange="this.form.submit()" title="Changer de fournisseur">
+                        {% for f in item.fournisseurs %}
+                        <option value="{{ f.id }}"
+                            {% if fournisseur and f.id == fournisseur.id %}selected{% endif %}>
+                            {{ f.nom }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </form>
+                {% endif %}
+                <span class="badge bg-danger">
+                    à commander : {{ item.a_commander or (item.stock_max - item.quantite) or 1 }} {{ item.unite }}
+                </span>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

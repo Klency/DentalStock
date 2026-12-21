@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Sauvegarde · DentalStock{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Sauvegarde et export</h1>
+
+<div class="row g-3">
+
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100 border-success">
+            <div class="card-body">
+                <h2 class="h5">Sauvegarde complète <span class="badge bg-success ms-1">recommandé</span></h2>
+                <p class="small text-muted">
+                    Un seul ZIP qui contient <strong>tout</strong> ce qu'il faut pour
+                    restaurer l'application :
+                </p>
+                <ul class="small text-muted">
+                    <li><code>stock.db</code> — base de données complète</li>
+                    <li><code>static/uploads/</code> — toutes les images d'items
+                        ({{ stats.nb_uploads }} fichiers, {{ stats.taille_uploads_mo }} Mo)</li>
+                    <li><code>LISEZ_MOI.txt</code> — procédure de restauration</li>
+                </ul>
+                <p class="small text-muted">
+                    Idéal à conserver sur une clé USB, un Drive personnel ou un disque externe.
+                </p>
+                <a href="{{ url_for('sauvegarde.telecharger_complete') }}"
+                   class="btn btn-success">
+                    Télécharger la sauvegarde complète
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="h5">Téléchargements individuels</h2>
+                <p class="small text-muted">
+                    Pour ne récupérer qu'un élément en particulier.
+                </p>
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('sauvegarde.telecharger_db') }}" class="btn btn-outline-primary">
+                        Base de données <code>stock.db</code>
+                    </a>
+                    <a href="{{ url_for('sauvegarde.telecharger_uploads') }}" class="btn btn-outline-primary">
+                        Images des items
+                        <span class="badge bg-secondary ms-1">
+                            {{ stats.nb_uploads }} fichiers · {{ stats.taille_uploads_mo }} Mo
+                        </span>
+                    </a>
+                </div>
+                <div class="alert alert-info small mt-3 mb-0">
+                    <strong>Astuce :</strong> ton navigateur télécharge dans le dossier
+                    Téléchargements par défaut. Pour choisir où sauvegarder à chaque fois,
+                    fais clic droit sur le bouton → « Enregistrer la cible sous… ».
+                    Sur Chrome / Edge, tu peux aussi activer l'option « Demander où
+                    enregistrer chaque fichier avant de le télécharger ».
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-12">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Exports CSV</h2>
+                <p class="small text-muted">
+                    Compatibles Excel et LibreOffice (UTF-8, séparateur point-virgule).
+                    Utiles pour analyser ou imprimer hors-app.
+                </p>
+                <div class="row g-2">
+                    <div class="col-md-3">
+                        <a href="{{ url_for('sauvegarde.export_items') }}" class="btn btn-outline-secondary w-100">
+                            Items <span class="badge bg-secondary ms-1">{{ stats.nb_items }}</span>
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="{{ url_for('sauvegarde.export_fournisseurs') }}" class="btn btn-outline-secondary w-100">
+                            Fournisseurs <span class="badge bg-secondary ms-1">{{ stats.nb_fournisseurs }}</span>
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="{{ url_for('sauvegarde.export_mouvements') }}" class="btn btn-outline-secondary w-100">
+                            Mouvements <span class="badge bg-secondary ms-1">{{ stats.nb_mouvements }}</span>
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="{{ url_for('sauvegarde.export_commandes') }}" class="btn btn-outline-secondary w-100">
+                            Commandes <span class="badge bg-secondary ms-1">{{ stats.nb_commandes }}</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-info mt-4 small">
+    <strong>Conseil :</strong> en complément de ces téléchargements manuels, le script
+    <code>sauvegarde_db.bat</code> (planifié dans le Planificateur de tâches Windows)
+    crée tous les jours une copie de <code>stock.db</code> ET un miroir des images
+    dans <code>sauvegardes\</code>, plus une archive ZIP des uploads chaque lundi.
+</div>
+{% endblock %}

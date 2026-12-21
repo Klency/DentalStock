@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{% if categorie %}Modifier{% else %}Nouvelle catégorie{% endif %} · DentalStock{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">
+    {% if categorie %}Modifier « {{ categorie.nom }} »{% else %}Nouvelle catégorie{% endif %}
+</h1>
+
+<form method="post" class="card shadow-sm">
+    <div class="card-body">
+        <div class="mb-3">
+            <label for="nom" class="form-label">Nom</label>
+            <input type="text" class="form-control" id="nom" name="nom"
+                   value="{{ categorie.nom if categorie else '' }}" required autofocus>
+        </div>
+
+        <div class="mb-3">
+            <label for="couleur" class="form-label">Couleur</label>
+            <div class="d-flex align-items-center gap-2">
+                <input type="color" class="form-control form-control-color"
+                       id="couleur" name="couleur"
+                       value="{{ categorie.couleur if categorie else '#0d6efd' }}"
+                       title="Choisir la couleur">
+                <span class="badge" id="preview-badge"
+                      style="background-color: {{ categorie.couleur if categorie else '#0d6efd' }}; font-size: 0.9rem;">
+                    {{ categorie.nom if categorie else 'Aperçu' }}
+                </span>
+            </div>
+            <div class="form-text">Affichée à côté du nom de l'item dans la liste.</div>
+        </div>
+    </div>
+
+    <div class="card-footer d-flex justify-content-between">
+        <a href="{{ url_for('categories.liste') }}" class="btn btn-link">Annuler</a>
+        <div>
+            {% if categorie %}
+            <button type="button" class="btn btn-outline-danger me-2"
+                    data-bs-toggle="modal" data-bs-target="#confirmDelete">Supprimer</button>
+            {% endif %}
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+    </div>
+</form>
+
+{% if categorie %}
+<div class="modal fade" id="confirmDelete" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Supprimer « {{ categorie.nom }} » ?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                Les items associés ne seront pas supprimés, seule la catégorie et ses liens disparaissent.
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-link" data-bs-dismiss="modal">Annuler</button>
+                <form method="post" action="{{ url_for('categories.supprimer', categorie_id=categorie.id) }}">
+                    <button type="submit" class="btn btn-danger">Supprimer définitivement</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+(function () {
+    const couleurInput = document.getElementById('couleur');
+    const nomInput = document.getElementById('nom');
+    const preview = document.getElementById('preview-badge');
+    function update() {
+        preview.style.backgroundColor = couleurInput.value;
+        preview.textContent = nomInput.value || 'Aperçu';
+    }
+    couleurInput.addEventListener('input', update);
+    nomInput.addEventListener('input', update);
+})();
+</script>
+{% endblock %}

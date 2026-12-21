@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Paramètres · DentalStock{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Paramètres</h1>
+
+<form method="post" class="card shadow-sm">
+    <div class="card-body">
+
+        <h2 class="h6 text-uppercase text-muted">Cabinet</h2>
+        <div class="mb-3">
+            <label for="cabinet_nom" class="form-label">Nom du cabinet</label>
+            <input type="text" class="form-control" id="cabinet_nom" name="cabinet_nom"
+                   value="{{ p.cabinet_nom or '' }}" placeholder="Cabinet Dupont">
+        </div>
+        <div class="mb-3">
+            <label for="cabinet_signature" class="form-label">Signature dans les mails</label>
+            <textarea class="form-control" id="cabinet_signature" name="cabinet_signature" rows="3"
+                      placeholder="Cordialement,&#10;Dr Dupont">{{ p.cabinet_signature or '' }}</textarea>
+        </div>
+
+        <hr>
+
+        <h2 class="h6 text-uppercase text-muted">SMTP Gmail</h2>
+        <div class="alert alert-info small">
+            <strong>Comment obtenir le mot de passe SMTP :</strong>
+            <ol class="mb-0">
+                <li>Activez la double authentification sur le compte Google →
+                    <a href="https://myaccount.google.com/security" target="_blank" rel="noopener">myaccount.google.com/security</a>
+                </li>
+                <li>Générez un « mot de passe d'application » →
+                    <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>
+                </li>
+                <li>Collez les 16 caractères dans le champ ci-dessous (les espaces sont retirés automatiquement).</li>
+            </ol>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-9">
+                <label for="smtp_host" class="form-label">Serveur SMTP</label>
+                <input type="text" class="form-control" id="smtp_host" name="smtp_host"
+                       value="{{ p.smtp_host or 'smtp.gmail.com' }}">
+            </div>
+            <div class="col-md-3">
+                <label for="smtp_port" class="form-label">Port</label>
+                <input type="number" class="form-control" id="smtp_port" name="smtp_port"
+                       value="{{ p.smtp_port or 587 }}">
+            </div>
+        </div>
+
+        <div class="mb-3 mt-3">
+            <label for="smtp_user" class="form-label">Email Gmail</label>
+            <input type="email" class="form-control" id="smtp_user" name="smtp_user"
+                   value="{{ p.smtp_user or '' }}" placeholder="cabinet@gmail.com">
+        </div>
+
+        <div class="mb-3">
+            <label for="smtp_password" class="form-label">Mot de passe d'application</label>
+            <input type="password" class="form-control" id="smtp_password" name="smtp_password"
+                   placeholder="{% if p.smtp_password %}•••••••••••••• (laisser vide pour conserver){% else %}16 caractères{% endif %}"
+                   autocomplete="new-password">
+        </div>
+
+        <div class="mb-3">
+            <label for="smtp_from" class="form-label">Adresse expéditeur</label>
+            <input type="email" class="form-control" id="smtp_from" name="smtp_from"
+                   value="{{ p.smtp_from or '' }}"
+                   placeholder="laisser vide pour utiliser l'email Gmail ci-dessus">
+        </div>
+
+        <hr>
+
+        <h2 class="h6 text-uppercase text-muted">Mot de passe d'accès à l'application</h2>
+        <p class="small text-muted">
+            Laissez vide pour conserver le mot de passe actuel.
+            Changez-le pour modifier l'accès partagé du cabinet.
+        </p>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="app_password" class="form-label">Nouveau mot de passe</label>
+                <input type="password" class="form-control" id="app_password" name="app_password"
+                       autocomplete="new-password">
+            </div>
+            <div class="col-md-6">
+                <label for="app_password_confirm" class="form-label">Confirmer</label>
+                <input type="password" class="form-control" id="app_password_confirm" name="app_password_confirm"
+                       autocomplete="new-password">
+            </div>
+        </div>
+
+        <hr>
+
+        <h2 class="h6 text-uppercase text-muted">Démarrage</h2>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch"
+                   id="demarrage_auto" name="demarrage_auto" value="1"
+                   {% if demarrage_auto %}checked{% endif %}>
+            <label class="form-check-label" for="demarrage_auto">
+                Lancer DentalStock au démarrage de l'ordinateur
+            </label>
+        </div>
+        <p class="small text-muted mt-1 mb-0">
+            Ajoute (ou retire) un raccourci dans le dossier de démarrage Windows
+            de cet ordinateur. L'application se lancera alors automatiquement en
+            mode icône (sans fenêtre, sans ouvrir de navigateur) à chaque
+            ouverture de session sur ce PC.
+        </p>
+    </div>
+
+    <div class="card-footer text-end">
+        <button type="submit" class="btn btn-primary">Enregistrer les paramètres</button>
+    </div>
+</form>
+
+<form method="post" action="{{ url_for('parametres.mise_a_jour') }}"
+      enctype="multipart/form-data" class="card shadow-sm mt-4"
+      id="form-update"
+      onsubmit="return confirmerMaj();">
+    <div class="card-header">Mise à jour de l'application</div>
+    <div class="card-body">
+        <p class="text-muted small">
+            Sélectionnez le ZIP de mise à jour généré sur le PC de développement
+            (fichier nommé <code>DentalStock_maj_AAAAMMJJ_HHMMSS.zip</code>).
+            L'app va :
+        </p>
+        <ol class="small text-muted">
+            <li>Valider que le ZIP est bien une archive DentalStock</li>
+            <li>Sauvegarder <code>stock.db</code> dans <code>sauvegardes\</code></li>
+            <li>S'arrêter, appliquer la mise à jour, et redémarrer toute seule</li>
+        </ol>
+        <p class="small text-muted">
+            <code>stock.db</code> et <code>static\uploads\</code> ne sont jamais
+            écrasés. Comptez 30 à 60 secondes d'interruption pendant le redémarrage.
+        </p>
+        <div class="mb-3">
+            <label for="archive_zip" class="form-label">Fichier ZIP de mise à jour</label>
+            <input type="file" class="form-control" id="archive_zip" name="archive_zip"
+                   accept=".zip" required>
+        </div>
+    </div>
+    <div class="card-footer text-end">
+        <button type="submit" class="btn btn-warning" id="btn-update">
+            Lancer la mise à jour
+        </button>
+    </div>
+</form>
+
+<script>
+function confirmerMaj() {
+    const f = document.getElementById('archive_zip').files[0];
+    if (!f) return false;
+    const msg =
+        "Confirmer le lancement de la mise à jour avec :\n\n" +
+        "  " + f.name + " (" + Math.round(f.size / 1024) + " Ko)\n\n" +
+        "L'application va s'arrêter, appliquer la mise à jour et redémarrer.\n" +
+        "Vos données (stock.db, images) seront préservées et sauvegardées.\n\n" +
+        "Continuer ?";
+    if (!confirm(msg)) return false;
+    document.getElementById('btn-update').disabled = true;
+    document.getElementById('btn-update').textContent = 'Envoi en cours…';
+    return true;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block title %}Commande #{{ commande.id }} · DentalStock{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 mb-0">Commande #{{ commande.id }}</h1>
+    <a href="{{ url_for('commandes.historique') }}" class="btn btn-link">← Historique</a>
+</div>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Fournisseur</dt>
+            <dd class="col-sm-9">{{ commande.fournisseur.nom if commande.fournisseur else '—' }}</dd>
+
+            <dt class="col-sm-3">Destinataire</dt>
+            <dd class="col-sm-9">{{ commande.destinataire }}</dd>
+
+            <dt class="col-sm-3">Sujet</dt>
+            <dd class="col-sm-9">{{ commande.sujet }}</dd>
+
+            <dt class="col-sm-3">Envoyée le</dt>
+            <dd class="col-sm-9">{{ commande.date_envoi.strftime('%d/%m/%Y à %H:%M') }}</dd>
+
+            <dt class="col-sm-3">Statut</dt>
+            <dd class="col-sm-9">
+                {% if commande.statut == 'envoyee' %}
+                    <span class="badge bg-primary">Envoyée</span>
+                {% elif commande.statut == 'recue' %}
+                    <span class="badge bg-success">Reçue le {{ commande.date_reception.strftime('%d/%m/%Y') }}</span>
+                {% elif commande.statut == 'recue_incomplete' %}
+                    <span class="badge bg-warning text-dark">Reçue incomplète le {{ commande.date_reception.strftime('%d/%m/%Y') }}</span>
+                {% elif commande.statut == 'en_traitement' %}
+                    <span class="badge bg-info text-dark">En traitement</span>
+                {% elif commande.statut == 'annulee' %}
+                    <span class="badge bg-secondary">Annulée</span>
+                {% endif %}
+            </dd>
+        </dl>
+    </div>
+</div>
+
+{% if commande.statut == 'recue' %}
+<form method="post" action="{{ url_for('commandes.rouvrir', commande_id=commande.id) }}"
+      class="mb-3"
+      onsubmit="return confirm('Rouvrir la commande #{{ commande.id }} pour modification ? Vous pourrez ensuite ajuster les quantités reçues et le stock sera réajusté en conséquence.');">
+    <button type="submit" class="btn btn-outline-warning">
+        Rouvrir pour modification
+    </button>
+    <small class="text-muted ms-2">
+        Repasse la commande en « En traitement » pour ajuster les quantités.
+    </small>
+</form>
+{% endif %}
+
+{% if commande.statut in ('envoyee', 'recue_incomplete', 'en_traitement') %}
+{% set mode_modif = commande.statut in ('recue_incomplete', 'en_traitement') %}
+<form method="post" action="{{ url_for('commandes.receptionner', commande_id=commande.id) }}" class="card shadow-sm mb-3">
+    <div class="card-header">
+        {% if mode_modif %}Modifier la réception{% else %}Réception{% endif %}
+    </div>
+    <div class="card-body">
+        <p class="small text-muted mb-3">
+            {% if mode_modif %}
+                Mettez à jour les quantités effectivement reçues. Le stock sera ajusté
+                automatiquement de la différence avec les valeurs précédentes.
+                Si toutes les lignes sont complétées, la commande passera au statut « Reçue ».
+            {% else %}
+                Ajustez les quantités effectivement reçues si elles diffèrent de la commande,
+                puis validez pour incrémenter le stock automatiquement.
+            {% endif %}
+            <br><strong>Fournisseur en rupture sur un item ?</strong> Cliquez sur
+            « Annuler cet item » : il sort de cette commande et repasse dans
+            « À commander » pour être recommandé ailleurs (ce qui a déjà été reçu reste au stock).
+        </p>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Item</th>
+                        <th>Commandé</th>
+                        {% if mode_modif %}<th>Déjà reçu</th>{% endif %}
+                        <th style="width: 150px">{% if mode_modif %}Total reçu{% else %}Reçu{% endif %}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ligne in commande.lignes %}
+                    {% set valeur_defaut = ligne.quantite_recue if ligne.quantite_recue is not none else ligne.quantite %}
+                    {% set peut_annuler = ligne.item and not ligne.annulee and (ligne.quantite_recue or 0) < ligne.quantite %}
+                    <tr {% if ligne.annulee %}class="text-muted"{% endif %}>
+                        <td>
+                            <span {% if ligne.annulee %}class="text-decoration-line-through"{% endif %}>{{ ligne.nom_snapshot }}</span>
+                            {% if ligne.annulee %}
+                                <span class="badge bg-secondary ms-1">Annulé</span>
+                            {% endif %}
+                            {% if not ligne.item %}
+                                <span class="text-muted small">(item supprimé)</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ ligne.quantite }} {{ ligne.unite_snapshot }}</td>
+                        {% if mode_modif %}
+                        <td>
+                            {{ ligne.quantite_recue if ligne.quantite_recue is not none else 0 }}
+                            {{ ligne.unite_snapshot }}
+                        </td>
+                        {% endif %}
+                        <td>
+                            {% if ligne.annulee %}
+                                <span class="text-muted small">—</span>
+                            {% else %}
+                            <input type="number" class="form-control form-control-sm"
+                                   name="ligne_{{ ligne.id }}"
+                                   value="{{ valeur_defaut }}" min="0"
+                                   {% if not ligne.item %}disabled{% endif %}>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            {% if peut_annuler %}
+                            <button type="submit" form="annuler-ligne-{{ ligne.id }}"
+                                    class="btn btn-sm btn-outline-danger"
+                                    title="Retirer cet item : il repassera dans « À commander »">
+                                Annuler cet item
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer d-flex justify-content-between flex-wrap gap-2">
+        {% if not mode_modif %}
+        <button type="button" class="btn btn-outline-secondary"
+                data-bs-toggle="modal" data-bs-target="#confirmAnnule">
+            Annuler la commande
+        </button>
+        {% else %}
+        <a href="{{ url_for('commandes.historique') }}" class="btn btn-link">Retour à l'historique</a>
+        {% endif %}
+        <button type="submit" class="btn btn-success">
+            {% if mode_modif %}
+                Enregistrer la mise à jour
+            {% else %}
+                Réceptionner et mettre à jour le stock
+            {% endif %}
+        </button>
+    </div>
+</form>
+
+{# Formulaires (cachés) d'annulation ligne par ligne, déclenchés par les
+   boutons « Annuler cet item » de la table via l'attribut form=. Placés hors
+   du formulaire de réception pour ne pas l'imbriquer. #}
+{% for ligne in commande.lignes %}
+    {% if ligne.item and not ligne.annulee and (ligne.quantite_recue or 0) < ligne.quantite %}
+    <form id="annuler-ligne-{{ ligne.id }}" method="post"
+          action="{{ url_for('commandes.annuler_ligne', commande_id=commande.id, ligne_id=ligne.id) }}"
+          class="d-none"
+          onsubmit="return confirm('Retirer cet item de la commande ?\n\nIl repassera dans « À commander » et pourra être recommandé ailleurs. Ce qui a déjà été reçu reste dans le stock.');"></form>
+    {% endif %}
+{% endfor %}
+
+{% if not mode_modif %}
+<div class="modal fade" id="confirmAnnule" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Annuler la commande ?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                Marque la commande comme annulée. Le stock n'est pas modifié.
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-link" data-bs-dismiss="modal">Retour</button>
+                <form method="post" action="{{ url_for('commandes.annuler', commande_id=commande.id) }}">
+                    <button type="submit" class="btn btn-secondary">Confirmer l'annulation</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+
+{% if commande.statut in ('recue', 'recue_incomplete') %}
+<div class="card shadow-sm mb-3">
+    <div class="card-header">Détail de la réception</div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Item</th>
+                    <th class="text-center">Commandé</th>
+                    <th class="text-center">Reçu</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ligne in commande.lignes %}
+                {% set ecart = (ligne.quantite_recue if ligne.quantite_recue is not none else ligne.quantite) - ligne.quantite %}
+                <tr {% if ligne.annulee %}class="text-muted"{% endif %}>
+                    <td>
+                        <span {% if ligne.annulee %}class="text-decoration-line-through"{% endif %}>{{ ligne.nom_snapshot }}</span>
+                    </td>
+                    <td class="text-center">{{ ligne.quantite }} {{ ligne.unite_snapshot }}</td>
+                    <td class="text-center">
+                        {% if ligne.quantite_recue is not none %}
+                            {{ ligne.quantite_recue }} {{ ligne.unite_snapshot }}
+                        {% else %}
+                            <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if ligne.annulee %}
+                            <span class="badge bg-secondary">Annulé — remis à commander</span>
+                        {% elif ecart < 0 %}
+                            <span class="badge bg-warning text-dark">Manquant : {{ -ecart }} {{ ligne.unite_snapshot }}</span>
+                        {% elif ecart > 0 %}
+                            <span class="badge bg-info text-dark">Surplus : +{{ ecart }} {{ ligne.unite_snapshot }}</span>
+                        {% else %}
+                            <span class="badge bg-success">Conforme</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="card shadow-sm">
+    <div class="card-header">Contenu du mail envoyé</div>
+    <div class="card-body">
+        <pre class="mb-0 small" style="white-space: pre-wrap;">{{ commande.corps }}</pre>
+    </div>
+</div>
+{% endblock %}

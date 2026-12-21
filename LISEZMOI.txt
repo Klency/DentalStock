@@ -1,0 +1,94 @@
+============================================================
+  DENTALSTOCK  -  Gestion du stock du cabinet dentaire
+============================================================
+
+Bienvenue ! Ce dossier contient l'application DentalStock.
+Vous n'avez besoin que de DEUX fichiers au quotidien :
+
+
+  >>> 1. POUR INSTALLER (une seule fois, sur ce PC) <<<
+
+      Double-cliquez sur :
+
+          Installation DentalStock.exe
+
+      L'assistant prepare tout automatiquement :
+        - le moteur de l'application,
+        - l'autorisation du pare-feu Windows (une fenetre
+          de securite Windows apparait : cliquez sur "Oui"),
+        - un raccourci "DentalStock" sur le Bureau.
+
+      Cela ne prend que quelques minutes.
+
+
+  >>> 2. POUR UTILISER (tous les jours) <<<
+
+      Double-cliquez sur l'icone bleue :
+
+          DentalStock         (sur le Bureau)
+       ou DentalStock.exe     (dans ce dossier)
+
+      L'application demarre sans fenetre noire : une petite
+      icone bleue avec une croix blanche apparait en bas a
+      droite (a cote de l'horloge), et le navigateur s'ouvre
+      sur le stock.
+
+
+------------------------------------------------------------
+  DEMARRAGE AUTOMATIQUE
+------------------------------------------------------------
+
+  Apres l'installation, DentalStock se lance tout seul a
+  chaque demarrage de l'ordinateur (icone bleue, sans fenetre).
+
+  Pour activer ou desactiver ce comportement :
+  dans l'application, menu "Reglages" > "Parametres" >
+  section "Demarrage" > case "Lancer DentalStock au
+  demarrage de l'ordinateur".
+
+
+------------------------------------------------------------
+  DEPUIS UNE TABLETTE OU UN AUTRE ORDINATEUR DU CABINET
+------------------------------------------------------------
+
+  Sur le PC ou tourne DentalStock, faites un CLIC DROIT sur
+  la petite icone bleue (en bas a droite) puis cliquez sur
+  "Copier l'adresse LAN". Vous obtenez une adresse du type :
+
+          http://192.168.1.23:5000
+
+  Saisissez cette adresse dans le navigateur de la tablette
+  (connectee au meme Wi-Fi). Ajoutez-la en favori / a l'ecran
+  d'accueil pour y revenir en un clic.
+
+
+------------------------------------------------------------
+  MOT DE PASSE
+------------------------------------------------------------
+
+  L'application demande un mot de passe commun a tout le
+  cabinet. Il se modifie dans l'application :
+  menu "Reglages" > "Parametres".
+
+
+------------------------------------------------------------
+  EN CAS DE PROBLEME
+------------------------------------------------------------
+
+  - L'application ne demarre pas ?
+    Relancez "Installation DentalStock.exe".
+
+  - Windows affiche "Windows a protege votre PC" en lancant
+    un .exe ? C'est normal pour un logiciel interne non
+    signe : cliquez sur "Informations complementaires" puis
+    "Executer quand meme".
+
+  - Pour un diagnostic technique, les fichiers tray.log et
+    lancer.log (dans ce dossier) contiennent les messages
+    d'erreur eventuels.
+
+  - Outils avances (sauvegarde, pare-feu, mise a jour,
+    diagnostic) : voir le dossier "deploiement" et les
+    fichiers .bat de ce dossier. Reserves a la maintenance.
+
+============================================================

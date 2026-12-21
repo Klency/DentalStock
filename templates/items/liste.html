@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}Stock · DentalStock{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Stock</h1>
+    <a href="{{ url_for('items.nouveau') }}" class="btn btn-primary">+ Nouvel item</a>
+</div>
+
+<form method="get" class="mb-2">
+    <div class="input-group">
+        <input type="search" name="q" value="{{ recherche }}"
+               class="form-control" placeholder="Rechercher un item ou une référence…">
+        {% if cat_active_id %}
+            <input type="hidden" name="categorie_id" value="{{ cat_active_id }}">
+        {% endif %}
+        {% if inclure_archives %}
+            <input type="hidden" name="archives" value="1">
+        {% endif %}
+        <button type="submit" class="btn btn-outline-secondary">Rechercher</button>
+    </div>
+</form>
+
+{% if fournisseur_actif %}
+<div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+    <div>
+        <span class="text-muted small">Filtré sur le fournisseur :</span>
+        <strong>{{ fournisseur_actif.nom }}</strong>
+        <a href="{{ url_for('fournisseurs.editer', fournisseur_id=fournisseur_actif.id) }}"
+           class="small ms-2">← retour à la fiche fournisseur</a>
+    </div>
+    <a href="{{ url_for('items.liste', q=recherche, archives=('1' if inclure_archives else None)) }}"
+       class="btn btn-sm btn-outline-secondary">Retirer ce filtre</a>
+</div>
+{% endif %}
+
+{% if categories %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="small text-muted">Filtrer par catégorie :</span>
+    <a href="{{ url_for('items.liste', q=recherche, fournisseur_id=(fournisseur_actif.id if fournisseur_actif else None), archives=('1' if inclure_archives else None)) }}"
+       class="badge text-decoration-none {% if not cat_active_id %}bg-dark{% else %}bg-light text-dark border{% endif %}">
+        Toutes
+    </a>
+    {% for c in categories %}
+    <a href="{{ url_for('items.liste', q=recherche, categorie_id=c.id, fournisseur_id=(fournisseur_actif.id if fournisseur_actif else None), archives=('1' if inclure_archives else None)) }}"
+       class="badge text-decoration-none {% if cat_active_id != c.id %}opacity-75{% endif %}"
+       style="background-color: {{ c.couleur }};">
+        {{ c.nom }}
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="form-check form-switch mb-3">
+    <input class="form-check-input" type="checkbox" id="toggleArchives"
+           {% if inclure_archives %}checked{% endif %}
+           onchange="window.location.href = this.checked
+                ? '{{ url_for('items.liste', q=recherche, categorie_id=cat_active_id, archives='1') }}'
+                : '{{ url_for('items.liste', q=recherche, categorie_id=cat_active_id) }}';">
+    <label class="form-check-label" for="toggleArchives">Afficher les items archivés</label>
+</div>
+
+<div id="toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080;"></div>
+
+{% if not items %}
+    <div class="alert alert-info">
+        Aucun item à afficher.
+        {% if recherche or cat_active_id %}<a href="{{ url_for('items.liste') }}">Réinitialiser les filtres</a>.
+        {% else %}<a href="{{ url_for('items.nouveau') }}">Créer le premier</a>.{% endif %}
+    </div>
+{% else %}
+<div class="row g-2">
+    {% for item in items %}
+    <div class="col-12 col-md-6 col-lg-4" id="item-{{ item.id }}">
+        <div class="card shadow-sm h-100 js-item-card
+            {% if item.archive %}border-secondary opacity-75
+            {% elif item.id in en_commande %}border-info
+            {% elif item.statut == 'critique' %}border-danger
+            {% elif item.statut == 'bas' %}border-warning
+            {% endif %}"
+            data-en-commande="{{ '1' if item.id in en_commande else '0' }}">
+            <div class="card-body">
+                <div class="d-flex gap-3 mb-2">
+                    {% if item.image_filename %}
+                    <img src="{{ url_for('static', filename='uploads/' ~ item.image_filename) }}"
+                         alt="{{ item.nom }}"
+                         class="rounded item-thumb">
+                    {% endif %}
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <h2 class="h5 mb-0">{{ item.nom }}</h2>
+                            {% if item.archive %}
+                                <span class="badge bg-secondary js-item-statut-badge">Archivé</span>
+                            {% elif item.id in en_commande %}
+                                <span class="badge bg-info text-dark js-item-statut-badge">Commande en cours</span>
+                            {% elif item.statut == 'critique' %}
+                                <span class="badge bg-danger js-item-statut-badge">À commander</span>
+                            {% elif item.statut == 'bas' %}
+                                <span class="badge bg-warning text-dark js-item-statut-badge">Stock bas</span>
+                            {% else %}
+                                <span class="badge bg-success js-item-statut-badge">OK</span>
+                            {% endif %}
+                        </div>
+                        {% if item.categories %}
+                        <div class="mt-1">
+                            {% for c in item.categories %}
+                            <span class="badge me-1" style="background-color: {{ c.couleur }};">{{ c.nom }}</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <p class="text-muted small mb-0 mt-1">
+                            {% if item.fournisseur_defaut %}
+                                {{ item.fournisseur_defaut.nom }}
+                                {% if item.reference %}
+                                    <span class="text-secondary">· réf. {{ item.reference }}</span>
+                                {% endif %}
+                                {% if item.fournisseurs|length > 1 %}
+                                    <span class="badge bg-light text-dark ms-1">+{{ item.fournisseurs|length - 1 }}</span>
+                                {% endif %}
+                            {% else %}
+                                <em>Sans fournisseur</em>
+                                {% if item.reference %}
+                                    <span class="text-secondary">· réf. {{ item.reference }}</span>
+                                {% endif %}
+                            {% endif %}
+                            <br>min {{ item.stock_min }} / max {{ item.stock_max }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <form method="post" action="{{ url_for('items.mouvement', item_id=item.id) }}" class="d-inline">
+                        <input type="hidden" name="delta" value="-1">
+                        <button class="btn btn-outline-danger btn-lg btn-mouvement" type="submit"
+                                aria-label="Retirer 1" {% if item.archive %}disabled{% endif %}>−</button>
+                    </form>
+
+                    <div class="text-center">
+                        <div class="display-6 fw-bold js-item-quantite">{{ item.quantite }}</div>
+                        <div class="small text-muted">{{ item.unite }}</div>
+                        {% if item.id in en_commande %}
+                        <span class="badge bg-info text-dark mt-1" title="Quantité attendue d'une commande en cours">
+                            +{{ en_commande[item.id] }} en commande
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <form method="post" action="{{ url_for('items.mouvement', item_id=item.id) }}" class="d-inline">
+                        <input type="hidden" name="delta" value="1">
+                        <button class="btn btn-outline-success btn-lg btn-mouvement" type="submit"
+                                aria-label="Ajouter 1" {% if item.archive %}disabled{% endif %}>+</button>
+                    </form>
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <form method="post" action="{{ url_for('items.mouvement', item_id=item.id) }}" class="d-inline me-1">
+                            <input type="hidden" name="delta" value="-5">
+                            <button class="btn btn-outline-secondary" type="submit" {% if item.archive %}disabled{% endif %}>−5</button>
+                        </form>
+                        <form method="post" action="{{ url_for('items.mouvement', item_id=item.id) }}" class="d-inline">
+                            <input type="hidden" name="delta" value="5">
+                            <button class="btn btn-outline-secondary" type="submit" {% if item.archive %}disabled{% endif %}>+5</button>
+                        </form>
+                    </div>
+                    {% set _liste_url = url_for('items.liste',
+                        q=(recherche or None),
+                        categorie_id=(cat_active_id or None),
+                        fournisseur_id=(fournisseur_actif.id if fournisseur_actif else None),
+                        archives=('1' if inclure_archives else None)
+                    ) ~ '#item-' ~ item.id %}
+                    <a href="{{ url_for('items.editer', item_id=item.id, retour=_liste_url) }}"
+                       class="btn btn-sm btn-link">Modifier</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<script>
+(function () {
+    // Quand on revient depuis la fiche d'un item, l'URL contient #item-N.
+    // On scrolle vers cet item en laissant assez de marge en haut pour que
+    // son nom soit clairement visible (et pas masque par la navbar ou
+    // colle a l'extreme haut de l'ecran).
+    if (!(window.location.hash && window.location.hash.startsWith('#item-'))) return;
+
+    const cible = document.querySelector(window.location.hash);
+    if (!cible) return;
+
+    const MARGE_HAUT = 100; // px d'espace au-dessus de la carte de l'item
+
+    function scrollVersCible() {
+        const rect = cible.getBoundingClientRect();
+        const cibleY = Math.max(0, rect.top + window.scrollY - MARGE_HAUT);
+        window.scrollTo({ top: cibleY, behavior: 'instant' });
+    }
+
+    // 1) Tout de suite (le DOM est deja la)
+    scrollVersCible();
+    // 2) Apres le chargement complet (images dimensionnees), on recale si necessaire
+    if (document.readyState !== 'complete') {
+        window.addEventListener('load', scrollVersCible);
+    }
+})();
+</script>
+<script>
+(function () {
+    // Intercepte les soumissions des formulaires +/- pour les boutons quantité,
+    // afin de mettre à jour la carte sur place sans recharger la page (et donc
+    // sans saut de scroll).
+    document.addEventListener('submit', function (event) {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        const action = form.getAttribute('action') || '';
+        if (!action.includes('/mouvement')) return;
+
+        event.preventDefault();
+        const card = form.closest('[id^="item-"]');
+        if (!card) return;
+
+        // Désactive temporairement les boutons pour éviter les doubles clics
+        const boutons = card.querySelectorAll('button[type="submit"]');
+        boutons.forEach(function (b) { b.disabled = true; });
+
+        fetch(action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'Accept': 'application/json' },
+        })
+        .then(function (r) { return r.json().then(function (j) { return { status: r.status, data: j }; }); })
+        .then(function (res) {
+            const data = res.data;
+            // Quantité
+            const qte = card.querySelector('.js-item-quantite');
+            if (qte && typeof data.quantite === 'number') qte.textContent = data.quantite;
+
+            // La carte connait son etat "commande en cours" (fige au rendu serveur :
+            // un +/- de stock ne cree ni n'annule une commande).
+            const cardBox = card.querySelector('.js-item-card');
+            const enCommande = cardBox && cardBox.dataset.enCommande === '1';
+
+            // Badge de statut : "Commande en cours" prime sur le statut de stock.
+            const badge = card.querySelector('.js-item-statut-badge');
+            if (badge) {
+                if (enCommande) {
+                    badge.textContent = 'Commande en cours';
+                    badge.className = 'badge js-item-statut-badge bg-info text-dark';
+                } else if (data.statut_label) {
+                    badge.textContent = data.statut_label;
+                    badge.className = 'badge js-item-statut-badge bg-' + data.statut_color
+                        + (data.statut_color === 'warning' ? ' text-dark' : '');
+                }
+            }
+
+            // Bordure de la carte
+            if (cardBox) {
+                cardBox.classList.remove('border-danger', 'border-warning', 'border-info');
+                if (enCommande) cardBox.classList.add('border-info');
+                else if (data.statut === 'critique') cardBox.classList.add('border-danger');
+                else if (data.statut === 'bas') cardBox.classList.add('border-warning');
+            }
+
+            if (!data.ok) afficherToast(data.error || 'Action impossible', 'warning');
+        })
+        .catch(function () {
+            afficherToast('Erreur réseau, réessayez.', 'danger');
+        })
+        .finally(function () {
+            boutons.forEach(function (b) { b.disabled = false; });
+        });
+    });
+
+    function afficherToast(message, couleur) {
+        const conteneur = document.getElementById('toast-container');
+        if (!conteneur) { alert(message); return; }
+        const el = document.createElement('div');
+        el.className = 'toast align-items-center text-bg-' + (couleur || 'secondary') + ' border-0 show';
+        el.setAttribute('role', 'alert');
+        el.innerHTML = '<div class="d-flex">'
+            + '<div class="toast-body">' + message + '</div>'
+            + '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>'
+            + '</div>';
+        conteneur.appendChild(el);
+        setTimeout(function () { el.remove(); }, 4000);
+    }
+})();
+</script>
+{% endblock %}

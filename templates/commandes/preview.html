@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+{% block title %}Mail à {{ fournisseur.nom }} · DentalStock{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 mb-0">Mail à {{ fournisseur.nom }}</h1>
+    <a href="{{ url_for('commandes.liste') }}" class="btn btn-link">← Retour</a>
+</div>
+
+{% if not smtp_ok %}
+<div class="alert alert-warning">
+    <strong>Envoi automatique indisponible</strong> — configurez Gmail dans
+    <a href="{{ url_for('parametres.editer') }}">les paramètres</a>.
+    Vous pouvez copier le contenu ci-dessous ou utiliser le bouton « Ouvrir dans mon client mail ».
+</div>
+{% endif %}
+
+<form method="post" class="card shadow-sm">
+    <div class="card-body">
+        <div class="mb-3">
+            <label for="destinataire" class="form-label">Destinataire</label>
+            <input type="email" class="form-control" id="destinataire" name="destinataire"
+                   value="{{ destinataire }}" required>
+            {% if not fournisseur.email %}
+                <div class="form-text text-warning">
+                    Ce fournisseur n'a pas d'email enregistré.
+                    <a href="{{ url_for('fournisseurs.editer', fournisseur_id=fournisseur.id) }}">L'ajouter</a>.
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            <label for="sujet" class="form-label">Sujet</label>
+            <input type="text" class="form-control" id="sujet" name="sujet" value="{{ sujet }}" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Items à inclure</label>
+            <div class="border rounded" id="items-list">
+                {% for item in items %}
+                <div class="ligne-item d-flex align-items-center flex-wrap gap-2 px-2 py-2 border-bottom">
+                    <input class="form-check-input mt-0" type="checkbox"
+                           name="item_ids" value="{{ item.id }}"
+                           id="inc_{{ item.id }}" checked>
+                    <label class="form-check-label flex-grow-1 mb-0" for="inc_{{ item.id }}" style="min-width: 200px;">
+                        {{ item.nom }}
+                        <span class="text-muted small d-block">stock {{ item.quantite }} · min {{ item.stock_min }}</span>
+                    </label>
+                    {% set pq = item.paquet_pour(fournisseur.id) %}
+                    <div class="input-group input-group-sm" style="width: auto;">
+                        <button type="button" class="btn btn-outline-secondary btn-quantite"
+                                data-item-id="{{ item.id }}" data-delta="-1" aria-label="Diminuer">−</button>
+                        <input type="number" class="form-control text-center input-quantite"
+                               name="quantite_{{ item.id }}" id="qte_{{ item.id }}"
+                               value="{{ quantites_defaut[item.id] }}" min="1" max="9999"
+                               style="width: 70px;">
+                        <button type="button" class="btn btn-outline-secondary btn-quantite"
+                                data-item-id="{{ item.id }}" data-delta="1" aria-label="Augmenter">+</button>
+                        <span class="input-group-text">
+                            {% if pq %}{% set lib = item.libelle_paquet_pour(fournisseur.id) %}{{ lib }}{% if pq != 1 %}s{% endif %} de {{ pq }}{% else %}{{ item.unite }}{% endif %}
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="form-text">
+                Décochez les items à exclure, ou ajustez la quantité à commander avec − / +.
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <button type="button" class="btn btn-outline-primary btn-sm"
+                    data-bs-toggle="modal" data-bs-target="#modalAjoutItem">
+                + Ajouter un item à la commande
+            </button>
+            <div class="form-text">
+                Ajoutez un article qui n'est pas sous le seuil (recherche par nom,
+                référence ou catégorie). Il sera commandé et, à la réception, son
+                stock augmentera comme les autres.
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label for="corps" class="form-label">Message</label>
+            <textarea class="form-control" id="corps" name="corps" rows="14" required>{{ corps }}</textarea>
+            <div class="form-text">
+                Décocher un item ci-dessus le retire automatiquement du message.
+                Vous pouvez ensuite modifier le texte à la main avant l'envoi
+                (vos retouches manuelles seront perdues si vous changez à nouveau la sélection).
+                <br>
+                <strong>Astuce :</strong> dans le mail envoyé via Gmail, la référence
+                entre crochets « <em>[REF123]</em> » apparaîtra en gras
+                (mise en forme HTML, non visible dans cet aperçu en texte brut).
+            </div>
+        </div>
+    </div>
+
+    <input type="hidden" name="force_validation" id="force-validation-input" value="">
+
+    <div class="card-footer d-flex justify-content-between flex-wrap gap-2">
+        <div>
+            <a href="#" id="mailto-link"
+               class="btn btn-outline-secondary"
+               title="Ouvrir dans votre client mail par défaut">
+                Ouvrir dans mon client mail
+            </a>
+            <div class="mt-1">
+                <a href="#" id="forcer-validation" class="small text-muted">
+                    Forcer la validation de la commande
+                </a>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary" {% if not smtp_ok %}disabled{% endif %}>
+            Envoyer via Gmail
+        </button>
+    </div>
+</form>
+
+{# Modal de recherche/ajout d'item — HORS du formulaire pour que ses champs
+   de recherche ne soient pas envoyés avec la commande. #}
+<div class="modal fade" id="modalAjoutItem" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Ajouter un item à la commande de {{ fournisseur.nom }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-7">
+                        <input type="search" class="form-control" id="recherche-item"
+                               placeholder="Rechercher un item ou une référence…" autocomplete="off">
+                    </div>
+                    <div class="col-sm-5">
+                        <select class="form-select" id="recherche-categorie">
+                            <option value="">Toutes les catégories</option>
+                            {% for c in categories %}
+                            <option value="{{ c.id }}">{{ c.nom }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div id="resultats-recherche" class="list-group">
+                    <div class="text-muted small p-2">Tapez un nom ou choisissez une catégorie pour lancer la recherche.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const CORPS_HEADER = {{ corps_header|tojson }};
+    const CORPS_FOOTER = {{ corps_footer|tojson }};
+    const ITEMS_DATA = {{ items_data|tojson }};
+    const DESTINATAIRE = {{ (fournisseur.email or '')|tojson }};
+    const FID = {{ fournisseur.id|tojson }};
+    const NOM_FOURNISSEUR = {{ fournisseur.nom|tojson }};
+
+    const corpsTextarea = document.getElementById('corps');
+    const sujetInput = document.getElementById('sujet');
+    const mailtoLink = document.getElementById('mailto-link');
+    const itemsList = document.getElementById('items-list');
+
+    function checkboxesItems() {
+        return itemsList.querySelectorAll('input[name="item_ids"]');
+    }
+
+    function lirequantite(itemId) {
+        const input = document.getElementById('qte_' + itemId);
+        const val = parseInt(input.value, 10);
+        return isNaN(val) || val < 1 ? 1 : val;
+    }
+
+    function ligneItem(itemId) {
+        const d = ITEMS_DATA[itemId];
+        if (!d) return null;
+        const qte = lirequantite(itemId);
+        let qteAffichee;
+        if (d.paquet_quantite && d.paquet_quantite > 0) {
+            qteAffichee = qte + ' ' + (d.paquet_libelle || 'paquet') + ' de ' + d.paquet_quantite;
+        } else {
+            qteAffichee = qte + ' ' + d.unite;
+        }
+        if (d.reference) {
+            return '  - ' + qteAffichee + ' :  [' + d.reference + '] ' + d.nom;
+        }
+        return '  - ' + qteAffichee + ' :  ' + d.nom;
+    }
+
+    function reconstruireCorps() {
+        const lignes = [];
+        checkboxesItems().forEach(function (cb) {
+            if (cb.checked) {
+                const l = ligneItem(cb.value);
+                if (l) lignes.push(l);
+            }
+        });
+        corpsTextarea.value = CORPS_HEADER + lignes.join('\n') + CORPS_FOOTER;
+        majMailto();
+    }
+
+    function majMailto() {
+        // RFC 6068 : on utilise encodeURIComponent (espaces -> %20)
+        // et PAS URLSearchParams qui encode au format form-urlencoded (espaces -> +)
+        // Sinon Gmail mobile garde les + dans le corps du mail.
+        const subject = encodeURIComponent(sujetInput.value);
+        const body = encodeURIComponent(corpsTextarea.value);
+        mailtoLink.href = 'mailto:' + encodeURIComponent(DESTINATAIRE)
+            + '?subject=' + subject + '&body=' + body;
+    }
+
+    function clamp(input) {
+        let v = parseInt(input.value, 10);
+        if (isNaN(v) || v < 1) v = 1;
+        if (v > 9999) v = 9999;
+        input.value = v;
+    }
+
+    // --- Interactions sur la liste d'items (délégation : fonctionne aussi
+    //     pour les lignes ajoutées dynamiquement) ---
+    itemsList.addEventListener('change', function (e) {
+        if (e.target.matches('input[name="item_ids"]')) reconstruireCorps();
+    });
+    itemsList.addEventListener('input', function (e) {
+        if (e.target.classList.contains('input-quantite')) {
+            clamp(e.target);
+            reconstruireCorps();
+        }
+    });
+    itemsList.addEventListener('click', function (e) {
+        const btn = e.target.closest('.btn-quantite');
+        if (btn) {
+            const itemId = btn.dataset.itemId;
+            const delta = parseInt(btn.dataset.delta, 10);
+            const input = document.getElementById('qte_' + itemId);
+            input.value = (parseInt(input.value, 10) || 0) + delta;
+            clamp(input);
+            const cb = document.getElementById('inc_' + itemId);
+            if (cb && !cb.checked && delta > 0) cb.checked = true;
+            reconstruireCorps();
+            return;
+        }
+        const rem = e.target.closest('.btn-retirer');
+        if (rem) retirerItem(rem.dataset.itemId);
+    });
+
+    // --- Recherche et ajout d'items ---
+    const rechercheInput = document.getElementById('recherche-item');
+    const rechercheCategorie = document.getElementById('recherche-categorie');
+    const resultatsDiv = document.getElementById('resultats-recherche');
+    let dernierResultats = {};
+    let timerRecherche = null;
+
+    function escapeHtml(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function idsPresents() {
+        return Array.from(checkboxesItems()).map(function (cb) { return cb.value; });
+    }
+
+    function libelleCond(d) {
+        if (d.paquet_quantite && d.paquet_quantite > 0) {
+            return (d.paquet_libelle || 'paquet') + ' de ' + d.paquet_quantite;
+        }
+        return d.unite;
+    }
+
+    function construireLigne(d, associer) {
+        const row = document.createElement('div');
+        row.className = 'ligne-item d-flex align-items-center flex-wrap gap-2 px-2 py-2 border-bottom';
+        const refHtml = d.reference ? ' · réf. ' + escapeHtml(d.reference) : '';
+        const alerte = d.associe ? '' :
+            '<span class="badge bg-warning text-dark ms-1">hors fournisseur</span>';
+        row.innerHTML =
+            '<input class="form-check-input mt-0" type="checkbox" name="item_ids" value="' + d.id + '" id="inc_' + d.id + '" checked>' +
+            '<label class="form-check-label flex-grow-1 mb-0" for="inc_' + d.id + '" style="min-width:200px;">' +
+                escapeHtml(d.nom) +
+                '<span class="badge bg-info text-dark ms-1">ajouté</span>' + alerte +
+                '<span class="text-muted small d-block">stock ' + d.stock + ' · min ' + d.stock_min + refHtml + '</span>' +
+            '</label>' +
+            '<div class="input-group input-group-sm" style="width:auto;">' +
+                '<button type="button" class="btn btn-outline-secondary btn-quantite" data-item-id="' + d.id + '" data-delta="-1" aria-label="Diminuer">−</button>' +
+                '<input type="number" class="form-control text-center input-quantite" name="quantite_' + d.id + '" id="qte_' + d.id + '" value="' + d.defaut + '" min="1" max="9999" style="width:70px;">' +
+                '<button type="button" class="btn btn-outline-secondary btn-quantite" data-item-id="' + d.id + '" data-delta="1" aria-label="Augmenter">+</button>' +
+                '<span class="input-group-text">' + escapeHtml(libelleCond(d)) + '</span>' +
+            '</div>' +
+            '<button type="button" class="btn btn-sm btn-link text-danger btn-retirer" data-item-id="' + d.id + '" title="Retirer de la commande" aria-label="Retirer">✕</button>';
+        if (associer) {
+            const h = document.createElement('input');
+            h.type = 'hidden';
+            h.name = 'associer_' + d.id;
+            h.value = '1';
+            row.appendChild(h);
+        }
+        return row;
+    }
+
+    function ajouterLigne(d, associer) {
+        if (document.getElementById('inc_' + d.id)) return;  // déjà présent
+        ITEMS_DATA[d.id] = {
+            nom: d.nom,
+            reference: d.reference || '',
+            unite: d.unite,
+            paquet_quantite: d.paquet_quantite,
+            paquet_libelle: d.paquet_libelle
+        };
+        itemsList.appendChild(construireLigne(d, associer));
+        reconstruireCorps();
+    }
+
+    function retirerItem(id) {
+        const cb = document.getElementById('inc_' + id);
+        const row = cb ? cb.closest('.ligne-item') : null;
+        if (row) row.remove();
+        delete ITEMS_DATA[id];
+        reconstruireCorps();
+        lancerRecherche();
+    }
+
+    function onAjouter(id) {
+        const d = dernierResultats[id];
+        if (!d) return;
+        let associer = false;
+        if (!d.associe) {
+            associer = confirm(
+                '« ' + d.nom + ' » n\'a pas « ' + NOM_FOURNISSEUR + ' » dans ses fournisseurs.\n\n' +
+                'OK : l\'ajouter aux fournisseurs de cet item (recommandé).\n' +
+                'Annuler : l\'ajouter à cette commande uniquement.'
+            );
+        }
+        ajouterLigne(d, associer);
+        lancerRecherche();  // retire l'item ajouté des résultats
+    }
+
+    function afficherResultats(items) {
+        dernierResultats = {};
+        if (!items.length) {
+            resultatsDiv.innerHTML = '<div class="text-muted small p-2">Aucun item trouvé.</div>';
+            return;
+        }
+        resultatsDiv.innerHTML = items.map(function (d) {
+            dernierResultats[d.id] = d;
+            const alerte = d.associe ? '' :
+                '<span class="badge bg-warning text-dark ms-1" title="Ce fournisseur n\'est pas dans les paramètres de l\'item">hors fournisseur</span>';
+            const ref = d.reference ? ' · réf. ' + escapeHtml(d.reference) : '';
+            return '<div class="list-group-item d-flex justify-content-between align-items-center gap-2">' +
+                '<div><div>' + escapeHtml(d.nom) + alerte + '</div>' +
+                '<div class="text-muted small">stock ' + d.stock + ' · min ' + d.stock_min + ref + ' · ' + escapeHtml(libelleCond(d)) + '</div></div>' +
+                '<button type="button" class="btn btn-sm btn-primary btn-ajouter-resultat" data-id="' + d.id + '">Ajouter</button>' +
+                '</div>';
+        }).join('');
+    }
+
+    function lancerRecherche() {
+        const params = new URLSearchParams();
+        const q = rechercheInput.value.trim();
+        const cat = rechercheCategorie.value;
+        if (q) params.set('q', q);
+        if (cat) params.set('categorie_id', cat);
+        idsPresents().forEach(function (id) { params.append('exclure', id); });
+        resultatsDiv.innerHTML = '<div class="text-muted small p-2">Recherche…</div>';
+        fetch('/commandes/fournisseur/' + FID + '/items-disponibles?' + params.toString(),
+              { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (data) { afficherResultats(data.items || []); })
+            .catch(function () {
+                resultatsDiv.innerHTML = '<div class="text-danger small p-2">Erreur lors de la recherche.</div>';
+            });
+    }
+
+    resultatsDiv.addEventListener('click', function (e) {
+        const b = e.target.closest('.btn-ajouter-resultat');
+        if (b) onAjouter(parseInt(b.dataset.id, 10));
+    });
+    rechercheInput.addEventListener('input', function () {
+        clearTimeout(timerRecherche);
+        timerRecherche = setTimeout(lancerRecherche, 250);
+    });
+    rechercheCategorie.addEventListener('change', lancerRecherche);
+
+    const modalEl = document.getElementById('modalAjoutItem');
+    if (modalEl) {
+        modalEl.addEventListener('shown.bs.modal', function () {
+            rechercheInput.focus();
+            lancerRecherche();
+        });
+    }
+
+    sujetInput.addEventListener('input', majMailto);
+    corpsTextarea.addEventListener('input', majMailto);
+
+    // Forcer la validation (envoi externe : client mail, téléphone, fax…)
+    const lienForcer = document.getElementById('forcer-validation');
+    const inputForce = document.getElementById('force-validation-input');
+    lienForcer.addEventListener('click', function (e) {
+        e.preventDefault();
+        const ok = confirm(
+            "Confirmez-vous que la commande a bien été envoyée par un autre moyen "
+            + "(client mail, téléphone, fax…) ?\n\n"
+            + "La commande sera ajoutée à l'historique sans envoi via Gmail."
+        );
+        if (ok) {
+            inputForce.value = '1';
+            lienForcer.closest('form').submit();
+        }
+    });
+
+    majMailto();
+})();
+</script>
+{% endblock %}

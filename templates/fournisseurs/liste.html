@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Fournisseurs · DentalStock{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Fournisseurs</h1>
+    <a href="{{ url_for('fournisseurs.nouveau') }}" class="btn btn-primary">+ Nouveau fournisseur</a>
+</div>
+
+{% if not fournisseurs %}
+    <div class="alert alert-info">
+        Aucun fournisseur. <a href="{{ url_for('fournisseurs.nouveau') }}">Créer le premier</a>.
+    </div>
+{% else %}
+<div class="card shadow-sm">
+    <ul class="list-group list-group-flush">
+        {% for f in fournisseurs %}
+        <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <div class="fw-semibold">{{ f.nom }}</div>
+                <div class="small text-muted">
+                    {{ f.email or '— Pas d\'email —' }} ·
+                    {% if f.nb_items > 0 %}
+                        <a href="{{ url_for('items.liste', fournisseur_id=f.id) }}">{{ f.nb_items }} item(s)</a>
+                    {% else %}
+                        0 item
+                    {% endif %}
+                </div>
+            </div>
+            <a href="{{ url_for('fournisseurs.editer', fournisseur_id=f.id) }}" class="btn btn-sm btn-outline-secondary">Modifier</a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+{% endblock %}

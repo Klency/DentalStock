@@ -1,0 +1,28 @@
+# ----- Environnements Python -----
+venv/
+python_embed/
+__pycache__/
+*.pyc
+
+# ----- Donnees locales (NE JAMAIS publier) -----
+# base de donnees (stock.db) : donnees reelles du cabinet
+*.db
+# images des articles
+static/uploads/
+# sauvegardes de la base
+sauvegardes/
+# cle de signature des sessions, propre a chaque installation
+.secret_key
+.env
+
+# ----- Reglages / fichiers temporaires locaux -----
+instance/
+# reglages locaux de l'outil de dev
+.claude/
+# fichiers temporaires d'import xlsx
+scripts/import_data.json
+import_preview.txt
+
+# ----- Journaux generes au runtime -----
+# (tray.log, update.log, restart.log, watchdog.log, lancer.log...)
+*.log

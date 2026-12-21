@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{% if fournisseur %}Modifier{% else %}Nouveau fournisseur{% endif %} · DentalStock{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">
+    {% if fournisseur %}Modifier « {{ fournisseur.nom }} »{% else %}Nouveau fournisseur{% endif %}
+</h1>
+
+<form method="post" class="card shadow-sm">
+    <div class="card-body">
+        <div class="mb-3">
+            <label for="nom" class="form-label">Nom</label>
+            <input type="text" class="form-control" id="nom" name="nom"
+                   value="{{ fournisseur.nom if fournisseur else '' }}" required autofocus>
+        </div>
+
+        <div class="mb-3">
+            <label for="email" class="form-label">Email de commande</label>
+            <input type="email" class="form-control" id="email" name="email"
+                   value="{{ fournisseur.email if fournisseur else '' }}"
+                   placeholder="commandes@fournisseur.fr">
+        </div>
+
+        <div class="mb-3">
+            <label for="notes" class="form-label">Notes</label>
+            <textarea class="form-control" id="notes" name="notes" rows="3"
+                      placeholder="Conditions de commande, contact, etc.">{{ fournisseur.notes if fournisseur else '' }}</textarea>
+        </div>
+    </div>
+
+    <div class="card-footer d-flex justify-content-between">
+        <a href="{{ url_for('fournisseurs.liste') }}" class="btn btn-link">Annuler</a>
+        <div>
+            {% if fournisseur %}
+            <button type="button" class="btn btn-outline-danger me-2"
+                    data-bs-toggle="modal" data-bs-target="#confirmDelete">Supprimer</button>
+            {% endif %}
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+    </div>
+</form>
+
+{% if fournisseur and items_lies %}
+<div class="card shadow-sm mt-3">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <strong>Items associés à ce fournisseur</strong>
+            <span class="badge bg-secondary ms-1">{{ items_lies|length }}</span>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('items.liste', fournisseur_id=fournisseur.id) }}"
+               class="btn btn-sm btn-outline-primary">Voir dans la liste filtrée</a>
+            <button type="button" class="btn btn-sm btn-outline-warning"
+                    data-bs-toggle="modal" data-bs-target="#confirmDetach">
+                Retirer ce fournisseur de tous les items
+            </button>
+        </div>
+    </div>
+    <ul class="list-group list-group-flush">
+        {% for it in items_lies %}
+        <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <a href="{{ url_for('items.editer', item_id=it.id) }}">{{ it.nom }}</a>
+                {% if it.reference %}
+                    <span class="text-muted small ms-1">({{ it.reference }})</span>
+                {% endif %}
+                {% if it.fournisseur_defaut and it.fournisseur_defaut.id == fournisseur.id %}
+                    <span class="badge bg-primary ms-1" title="C'est le fournisseur par défaut de cet item">par défaut</span>
+                {% endif %}
+                {% if it.archive %}
+                    <span class="badge bg-secondary ms-1">archivé</span>
+                {% endif %}
+            </div>
+            <a href="{{ url_for('items.editer', item_id=it.id) }}" class="btn btn-sm btn-outline-secondary">
+                Modifier
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+    <div class="card-footer small text-muted">
+        Pour pouvoir supprimer ce fournisseur, retirez-le d'abord de tous les items
+        (soit en modifiant chaque item, soit en utilisant le bouton « Retirer de tous les items » ci-dessus).
+    </div>
+</div>
+
+<div class="modal fade" id="confirmDetach" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Retirer « {{ fournisseur.nom }} » de {{ items_lies|length }} item(s) ?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>
+                    Cette action <strong>ne supprime pas les items</strong> : elle retire simplement
+                    l'association entre ce fournisseur et chacun d'eux.
+                </p>
+                <p class="small text-muted mb-0">
+                    Si « {{ fournisseur.nom }} » est le fournisseur par défaut sur certains items,
+                    un autre fournisseur disponible sera automatiquement promu à sa place.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-link" data-bs-dismiss="modal">Annuler</button>
+                <form method="post" action="{{ url_for('fournisseurs.detacher_items', fournisseur_id=fournisseur.id) }}">
+                    <button type="submit" class="btn btn-warning">Retirer de tous les items</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if fournisseur %}
+<div class="modal fade" id="confirmDelete" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Supprimer « {{ fournisseur.nom }} » ?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                {% if fournisseur.items %}
+                    <strong>Impossible</strong> : ce fournisseur est associé à {{ fournisseur.nb_items }} item(s).
+                    Réassignez-les d'abord.
+                {% else %}
+                    Cette action est définitive.
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-link" data-bs-dismiss="modal">Annuler</button>
+                {% if not fournisseur.items %}
+                <form method="post" action="{{ url_for('fournisseurs.supprimer', fournisseur_id=fournisseur.id) }}">
+                    <button type="submit" class="btn btn-danger">Supprimer définitivement</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

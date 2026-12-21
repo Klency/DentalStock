@@ -1,0 +1,56 @@
+/* iOS Safari zoome automatiquement sur les inputs dont la font-size est < 16px,
+ * ce qui provoque un scroll erratique et empêche de voir ce qu'on tape.
+ * On force tous les inputs et textarea à au moins 16px pour bloquer ce zoom. */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+input[type="tel"],
+input[type="url"],
+input[type="date"],
+input[type="datetime-local"],
+textarea,
+select {
+    font-size: 16px;
+}
+
+/* Quand le navigateur fait défiler un input dans la vue (focus), garder de la
+ * place pour la navbar collée en haut. */
+html {
+    scroll-padding-top: 80px;
+}
+
+/* Boutons +/- généreux pour les doigts sur tablette */
+.btn-mouvement {
+    min-width: 64px;
+    min-height: 64px;
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+/* Vignettes d'items */
+.item-thumb {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.item-thumb-large {
+    max-height: 180px;
+    object-fit: contain;
+}
+
+.item-thumb-mini {
+    width: 32px;
+    height: 32px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* Évite que la barre de navigation soit trop dense en mobile */
+@media (max-width: 575.98px) {
+    main.container { padding-left: 0.75rem; padding-right: 0.75rem; }
+}

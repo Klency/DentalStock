@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Historique des commandes · DentalStock{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 mb-0">Historique des commandes</h1>
+    <a href="{{ url_for('commandes.liste') }}" class="btn btn-link">← Retour</a>
+</div>
+
+{% if not commandes %}
+<div class="alert alert-info">Aucune commande envoyée pour le moment.</div>
+{% else %}
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Date d'envoi</th>
+                    <th>Fournisseur</th>
+                    <th>Items</th>
+                    <th>Statut</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in commandes %}
+                <tr>
+                    <td>#{{ c.id }}</td>
+                    <td>{{ c.date_envoi.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td>{{ c.fournisseur.nom if c.fournisseur else '-' }}</td>
+                    <td>{{ c.lignes|length }}</td>
+                    <td>
+                        {% if c.statut == 'envoyee' %}
+                            <span class="badge bg-primary">Envoyée</span>
+                        {% elif c.statut == 'recue' %}
+                            <span class="badge bg-success">Reçue</span>
+                            <span class="text-muted small ms-1">
+                                {{ c.date_reception.strftime('%d/%m/%Y') if c.date_reception }}
+                            </span>
+                        {% elif c.statut == 'recue_incomplete' %}
+                            <span class="badge bg-warning text-dark">Reçue incomplète</span>
+                            <span class="text-muted small ms-1">
+                                {{ c.date_reception.strftime('%d/%m/%Y') if c.date_reception }}
+                            </span>
+                        {% elif c.statut == 'en_traitement' %}
+                            <span class="badge bg-info text-dark">En traitement</span>
+                        {% elif c.statut == 'annulee' %}
+                            <span class="badge bg-secondary">Annulée</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <a href="{{ url_for('commandes.detail', commande_id=c.id) }}" class="btn btn-sm btn-outline-primary">
+                                {% if c.statut == 'envoyee' %}Réceptionner{% else %}Détail{% endif %}
+                            </a>
+                            {% if c.statut == 'envoyee' %}
+                            <form method="post" action="{{ url_for('commandes.annuler', commande_id=c.id) }}"
+                                  onsubmit="return confirm('Annuler la commande #{{ c.id }} ? Le stock ne sera pas modifié.');">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Annuler la commande">
+                                    Annuler
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

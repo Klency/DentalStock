@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Mise à jour en cours · DentalStock{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-body text-center p-4">
+                <div class="spinner-border text-primary mb-3" role="status"
+                     style="width: 3rem; height: 3rem;">
+                    <span class="visually-hidden">Chargement…</span>
+                </div>
+                <h1 class="h4 mb-3">Mise à jour en cours</h1>
+                <p class="text-muted">
+                    Le serveur est en train de s'arrêter, d'appliquer la mise à jour
+                    et de redémarrer. Cela prend habituellement <strong>30 à 60 secondes</strong>.
+                </p>
+                <p class="small text-muted mb-0">
+                    Ne ferme pas cet onglet — la page se rechargera automatiquement
+                    quand le serveur sera revenu.
+                </p>
+                <div class="mt-4">
+                    <div class="progress" style="height: 8px;">
+                        <div id="progress-bar"
+                             class="progress-bar progress-bar-striped progress-bar-animated"
+                             role="progressbar" style="width: 0%;"></div>
+                    </div>
+                    <div class="small text-muted mt-2">
+                        <span id="countdown">60</span> s restantes avant la première tentative de reconnexion
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-info mt-3 small">
+            <strong>Si la page ne se recharge pas après 2 minutes</strong>, rafraîchis
+            manuellement (F5). Si le serveur ne répond toujours pas, consulte
+            <code>update.log</code> et <code>tray.log</code> à la racine du projet,
+            ou restaure ta sauvegarde de <code>stock.db</code>.
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const TOTAL = 60;
+    let restant = TOTAL;
+    const bar = document.getElementById('progress-bar');
+    const countdown = document.getElementById('countdown');
+
+    const tick = setInterval(function () {
+        restant -= 1;
+        if (restant <= 0) restant = 0;
+        countdown.textContent = restant;
+        bar.style.width = (100 * (TOTAL - restant) / TOTAL) + '%';
+        if (restant === 0) {
+            clearInterval(tick);
+            essayerReconnexion();
+        }
+    }, 1000);
+
+    // Après le countdown, on tente de recharger la racine. Si elle répond, on y va.
+    function essayerReconnexion() {
+        const start = Date.now();
+        const intervalle = setInterval(function () {
+            fetch('/login', { cache: 'no-store' })
+                .then(function (r) {
+                    if (r.ok) {
+                        clearInterval(intervalle);
+                        window.location.href = '/';
+                    }
+                })
+                .catch(function () { /* serveur pas encore prêt, on réessaie */ });
+
+            // Garde-fou : après 3 min total, on s'arrête et on laisse l'utilisateur agir
+            if (Date.now() - start > 180000) {
+                clearInterval(intervalle);
+            }
+        }, 2000);
+    }
+})();
+</script>
+{% endblock %}
