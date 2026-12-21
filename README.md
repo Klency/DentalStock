@@ -36,8 +36,8 @@ connectés au même Wi-Fi.
 > Aucune compétence technique requise. Un seul fichier à télécharger, une
 > connexion Internet le temps de l'installation.
 
-1. Ouvrir l'onglet **[Releases](../../releases)** du dépôt et télécharger le fichier
-   **`DentalStock-Installateur.exe`** (dans *Assets*).
+1. Télécharger **[DentalStock-Installateur.exe](../../releases/latest/download/DentalStock-Installateur.exe)**
+   (lien direct vers la dernière version — c'est le **seul** fichier à télécharger).
 2. **Double-cliquer** dessus. Une fenêtre d'installation s'ouvre : cliquer sur
    **« Installer »** (laisser le dossier proposé par défaut). L'installeur
    télécharge l'application, configure le pare-feu et crée les raccourcis
@@ -142,14 +142,15 @@ Bureau, avec `python_embed`). Voir `deploiement/INSTRUCTIONS.md`.
 
 - **Sauvegarde** : Réglages → Sauvegarde & export (ou `sauvegarde_db.bat`).
   Pensez à sauvegarder **`stock.db` + `static/uploads/`** (vos données + images).
-- **Mise à jour** : dans l'app, Réglages → *Mettre à jour* (déposer le ZIP de
-  mise à jour), ou glisser le ZIP sur `deploiement\installer_mise_a_jour.bat`.
-  Vos données ne sont jamais écrasées.
-- **Où récupérer les mises à jour** : dans l'onglet **Releases** de ce dépôt
-  GitHub. Chaque version y publie un ZIP de mise à jour à télécharger puis à
-  appliquer comme ci-dessus. ⚠️ Une installation **ne se met pas à jour toute
-  seule** depuis GitHub : GitHub distribue le ZIP, c'est l'app qui l'applique.
-  Détail du circuit côté développeur : `deploiement/INSTRUCTIONS.md`.
+- **Mise à jour (recommandé, en ligne)** : dans l'app, Réglages →
+  **« Vérifier les mises à jour »**. Si une version plus récente est publiée sur
+  GitHub, l'application la télécharge et l'installe toute seule. Vos données ne
+  sont jamais écrasées. *(Nécessite la version 1.2.0 ou supérieure sur le poste.)*
+- **Mise à jour hors ligne / secours** : Réglages → *Mise à jour par fichier*
+  (déposer un ZIP `DentalStock-maj-*.zip`), ou glisser ce ZIP sur
+  `deploiement\installer_mise_a_jour.bat`.
+- **Côté développeur** : chaque version est publiée en une commande via
+  `deploiement\publier_release.bat` (détail : `deploiement/INSTRUCTIONS.md`).
 
 ---
 

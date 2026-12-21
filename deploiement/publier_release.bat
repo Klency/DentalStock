@@ -94,6 +94,7 @@ set "DS_NOPAUSE="
 set "BUNDLE=%USERPROFILE%\Desktop\DentalStock-complet-v!VERSION!.zip"
 set "MAJZIP=%USERPROFILE%\Desktop\DentalStock-maj-v!VERSION!.zip"
 set "INSTALLEUR=%PROJECT_DIR%\DentalStock-Installateur.exe"
+set "NOTES=%PROJECT_DIR%\deploiement\release_notes.md"
 if not exist "!BUNDLE!"    ( echo ERREUR : paquet complet introuvable : !BUNDLE! & goto :fin )
 if not exist "!MAJZIP!"    ( echo ERREUR : paquet de mise a jour introuvable : !MAJZIP! & goto :fin )
 if not exist "!INSTALLEUR!" ( echo ERREUR : DentalStock-Installateur.exe introuvable. & echo Compilez-le d'abord : deploiement\sources_exe\compiler_exe.bat & goto :fin )
@@ -103,10 +104,12 @@ echo [3/3] Publication de la Release v!VERSION! sur GitHub...
 gh release view v!VERSION! >nul 2>&1
 if errorlevel 1 (
     echo   Creation de la release v!VERSION!...
-    gh release create v!VERSION! --title "DentalStock v!VERSION!" --generate-notes "!INSTALLEUR!" "!BUNDLE!" "!MAJZIP!"
+    gh release create v!VERSION! --title "DentalStock v!VERSION!" --notes-file "!NOTES!" "!INSTALLEUR!" "!BUNDLE!" "!MAJZIP!"
 ) else (
     echo   La release v!VERSION! existe deja : mise a jour des fichiers joints...
     gh release upload v!VERSION! "!INSTALLEUR!" "!BUNDLE!" "!MAJZIP!" --clobber
+    echo   Rafraichissement des notes de version...
+    gh release edit v!VERSION! --notes-file "!NOTES!"
 )
 if errorlevel 1 ( echo. & echo ERREUR : la publication a echoue ^(voir messages ci-dessus^). & goto :fin )
 

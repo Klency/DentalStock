@@ -112,7 +112,7 @@
     </div>
 </form>
 
-<div class="card shadow-sm mt-4">
+<div class="card shadow-sm mt-4" id="maj-en-ligne">
     <div class="card-header d-flex justify-content-between align-items-center">
         <span>Mise à jour en ligne</span>
         <span class="badge bg-secondary">version installée&nbsp;: {{ version }}</span>
@@ -158,7 +158,7 @@
                 (<code>stock.db</code>, images) sont préservées et sauvegardées.
             </p>
         {% endif %}
-        <a href="{{ url_for('parametres.verifier_maj') }}"
+        <a href="{{ url_for('parametres.verifier_maj') }}#maj-en-ligne"
            class="btn btn-outline-primary" id="btn-verifier-maj">
             Vérifier les mises à jour
         </a>
