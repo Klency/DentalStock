@@ -3,21 +3,6 @@ import secrets
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-
-def _lire_version() -> str:
-    """Version de l'application, lue dans le fichier « VERSION » à la racine.
-
-    Ce fichier est inclus dans les mises à jour (contrairement à config.py),
-    donc la version se met bien à jour en même temps que le code.
-    """
-    try:
-        with open(os.path.join(BASE_DIR, "VERSION"), "r", encoding="utf-8") as f:
-            v = f.read().strip()
-        return v or "0.0.0"
-    except OSError:
-        return "0.0.0"
-
-
 # La clé secrète signe les cookies de session : elle ne doit JAMAIS être
 # publiée ni partagée. Chaque installation génère la sienne au premier
 # lancement, stockée dans un fichier local « .secret_key » (ignoré par git).
@@ -47,13 +32,6 @@ def _charger_ou_creer_secret_key() -> str:
 
 
 class Config:
-    # ----- Version et mises à jour -----
-    # Version courante (lue dans le fichier VERSION). Sert à comparer avec la
-    # dernière Release GitHub pour proposer une mise à jour dans l'application.
-    VERSION = _lire_version()
-    # Dépôt GitHub où sont publiées les Releases de mise à jour (public).
-    GITHUB_REPO = "Klency/DentalStock"
-
     # ----- Accès à l'application -----
     # Mot de passe par défaut au tout premier démarrage. À CHANGER aussitôt
     # dans l'application : Réglages > Paramètres. (La valeur réelle est ensuite

@@ -11,12 +11,22 @@ publiques vers GitHub uniquement).
 """
 
 import json
+import os
 import ssl
 import tempfile
 import urllib.request
 from pathlib import Path
 
-from config import Config
+# IMPORTANT : la version et le dépôt sont définis ICI (et dans le fichier VERSION),
+# pas dans config.py. En effet config.py n'est jamais écrasé lors d'une mise à jour
+# (pour préserver les réglages locaux d'un poste), alors que update_service.py et
+# VERSION, eux, voyagent avec chaque mise à jour. Les y mettre garantit que la
+# version affichée et le dépôt interrogé se mettent bien à jour avec le code.
+
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Dépôt GitHub public où sont publiées les Releases de mise à jour.
+REPO = "Klency/DentalStock"
 
 _API_LATEST = "https://api.github.com/repos/{repo}/releases/latest"
 _USER_AGENT = "DentalStock-Updater"
@@ -41,7 +51,15 @@ def version_tuple(v):
 
 
 def version_actuelle():
-    return getattr(Config, "VERSION", "0.0.0")
+    """Version installée, lue dans le fichier « VERSION » à la racine du projet.
+
+    Ce fichier est inclus dans les mises à jour, donc la version suit le code.
+    """
+    try:
+        with open(os.path.join(_BASE_DIR, "VERSION"), "r", encoding="utf-8") as f:
+            return f.read().strip() or "0.0.0"
+    except OSError:
+        return "0.0.0"
 
 
 def _contexte_ssl():
@@ -83,13 +101,12 @@ def verifier():
         "url_zip": None,
     }
 
-    repo = getattr(Config, "GITHUB_REPO", "")
-    if not repo:
+    if not REPO:
         info["erreur"] = "Dépôt GitHub non configuré."
         return info
 
     try:
-        data = _requete_json(_API_LATEST.format(repo=repo))
+        data = _requete_json(_API_LATEST.format(repo=REPO))
     except Exception as e:  # réseau coupé, pas de release, etc.
         info["erreur"] = "Impossible de contacter GitHub : %s" % e
         return info

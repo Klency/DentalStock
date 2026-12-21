@@ -16,7 +16,6 @@ from flask import (
 
 import startup_service
 import update_service
-from config import Config
 from models import Parametres, db
 from routes.auth import login_required
 
@@ -37,7 +36,7 @@ def _rendre_parametres(maj_info=None):
         "parametres.html",
         p=Parametres.get(),
         demarrage_auto=startup_service.est_actif(),
-        version=getattr(Config, "VERSION", "?"),
+        version=update_service.version_actuelle(),
         maj_info=maj_info,
     )
 
